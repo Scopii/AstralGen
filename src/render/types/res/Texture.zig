@@ -65,21 +65,12 @@ pub const TexDesc = struct {
     }
 
     pub fn makePersistent(mem: vhE.MemUsage, typ: vhE.TexTyp, width: u32, height: u32, depth: u32, texUse: vhE.TexUsage) TexDesc {
-        var descriptors: vhE.TexDescriptorUsage = .None;
-
-        const needsSampled: bool = texUse.sampled or texUse.colorAtt or texUse.depthAtt;
-        const needsStorage: bool = texUse.storage;
-
-        if (needsSampled == true and needsStorage == true) descriptors = .StorageSampled;
-        if (needsSampled == false and needsStorage == true) descriptors = .StorageOnly;
-        if (needsSampled == true and needsStorage == false) descriptors = .SampledOnly;
-
         return .{
             .share = .persistent,
             .mem = mem,
             .typ = typ,
             .texUse = texUse,
-            .descriptors = descriptors,
+            .descriptors = texUse.getDescriptorUsage(),
             .width = width,
             .height = height,
             .depth = depth,

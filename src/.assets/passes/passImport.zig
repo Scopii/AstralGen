@@ -8,9 +8,10 @@ pub const TaskOrMeshIndirectExec = @import("../../../src/render/types/pass/PassD
 pub const VertexExec = @import("../../../src/render/types/pass/PassDefinition.zig").VertexExec;
 pub const VertexIndexedExec = @import("../../../src/render/types/pass/PassDefinition.zig").VertexIndexedExec;
 
-pub const VertexBufferSlot = @import("../../../src/render/types/pass/VertexBufferUse.zig").VertexBufferSlot;
+pub const VertexBufferSlot = @import("../../../src/render/types/pass/VertexBufferUse.zig").VertexBufSlot;
 pub const IndexBufferSlot = @import("../../../src/render/types/pass/IndexBufferUse.zig").IndexBufSlot;
-pub const AttachmentSlot = @import("../../../src/render/types/pass/AttachmentUse.zig").AttachmentSlot;
+pub const ColorAttSlot = @import("../../../src/render/types/pass/AttachmentUse.zig").ColorAttSlot;
+pub const DepthStencilAttSlot = @import("../../../src/render/types/pass/AttachmentUse.zig").DepthStencilAttSlot;
 pub const TextureSlot = @import("../../../src/render/types/pass/TextureUse.zig").TextureSlot;
 pub const BufferSlot = @import("../../../src/render/types/pass/BufferUse.zig").BufferSlot;
 

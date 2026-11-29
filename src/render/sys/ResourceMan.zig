@@ -105,7 +105,7 @@ pub const ResourceMan = struct {
         }
 
         if (data != null) try self.updateBuf(id, curFrame, flightId, data);
-        if (rc.RESOURCE_DEBUG == true) std.debug.print("Buffer added! (ID {}) (Frame {}) ({}) ({})\n", .{ id, curFrame, desc.typ, buf.update });
+        if (rc.RESOURCE_DEBUG == true) std.debug.print("Buffer added! (ID {}) (Frame {}) ({}) ({})\n", .{ id.val(), curFrame, desc.typ, buf.update });
     }
 
     pub fn removeTex(self: *ResourceMan, id: TexId, curFrame: u64) !void {

@@ -275,21 +275,5 @@ fn tryCompatibleTexDesc(texDesc1: *const TexDesc, texDesc2: *const TexDesc) ?Tex
         };
     }
 
-    if (texDesc1.descriptors == texDesc2.descriptors and std.meta.eql(texDesc1.texUse, texDesc2.texUse) and compatible) {
-        return TexDesc{
-            .share = texDesc1.share, // Only used by graph
-            .mem = texDesc1.mem,
-            .typ = texDesc1.typ,
-            .width = texDesc1.width,
-            .height = texDesc1.height,
-            .depth = texDesc1.depth,
-            .update = texDesc1.update,
-            .fitPass = texDesc1.fitPass, // Only used by graph
-            .descriptors = texDesc1.descriptors,
-            .resize = .Block,
-            .texUse = texDesc1.texUse,
-        };
-    }
-
     return null;
 }

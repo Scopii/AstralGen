@@ -68,7 +68,7 @@ pub const CompositeSys = struct {
 
                         // Create Composite
                         const composite = try createComposite(&viewport, outPassId, outTexPassId, window.id, window.extent.width, window.extent.height);
-                        self.composites.append(composite) catch std.debug.print("PassDef Could not Append Composite\n", .{});
+                        try self.composites.append(composite);
                     }
                 }
             }

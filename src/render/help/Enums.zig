@@ -214,7 +214,7 @@ pub const PipeAccess = enum(vk.VkAccessFlagBits2) {
     }
 
     pub fn isWrite(self: PipeAccess) bool {
-        return !isReadOnly(self);
+        return self.writeOnlyBits() != 0;
     }
 
     // pub fn isWriteOnly(self: PipeAccess) bool {

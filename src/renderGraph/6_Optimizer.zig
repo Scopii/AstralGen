@@ -99,8 +99,8 @@ pub const OptimizerSys = struct {
                             const bytes = resource.transientBufDescs.getByKey(bufPassId).guessMemoryCost();
                             usedBytes += bytes;
 
-                            if (lifetime.earliest == graphNode.level and lifetime.earliest != graphNode.level) bornBytes += bytes;
-                            if (lifetime.latest == graphNode.level and lifetime.latest != graphNode.level) dyingBytes += bytes;
+                            if (lifetime.earliest == graphNode.level and lifetime.latest != graphNode.level) bornBytes += bytes;
+                            if (lifetime.latest == graphNode.level and lifetime.earliest != graphNode.level) dyingBytes += bytes;
                         }
                     }
 
@@ -111,8 +111,8 @@ pub const OptimizerSys = struct {
                             const bytes = resource.transientTexDescs.getByKey(texPassId).guessMemoryCost();
                             usedBytes += bytes;
 
-                            if (lifetime.earliest == graphNode.level and lifetime.earliest != graphNode.level) bornBytes += bytes;
-                            if (lifetime.latest == graphNode.level and lifetime.latest != graphNode.level) dyingBytes += bytes;
+                            if (lifetime.earliest == graphNode.level and lifetime.latest != graphNode.level) bornBytes += bytes;
+                            if (lifetime.latest == graphNode.level and lifetime.earliest != graphNode.level) dyingBytes += bytes;
                         }
                     }
                 },
@@ -122,7 +122,7 @@ pub const OptimizerSys = struct {
             const castedBornBytes: i64 = @intCast(bornBytes);
             const castedDyingBytes: i64 = @intCast(dyingBytes);
             const graphMemNode = GraphMemoryNode{ .level = graphNode.level, .element = graphNode.element, .memWeight = castedBornBytes - castedDyingBytes };
-            self.graphMemNodes.append(graphMemNode) catch std.debug.print("ERROR: 4.5.PassOptimizer: Append to graphMemNodes failed!", .{});
+            try self.graphMemNodes.append(graphMemNode);
         }
 
         if (rc.FRAME_GRAPH_SKIP_OPTIMIZE == false) self.graphMemNodes.selectionSort(greaterGraphMemNode);

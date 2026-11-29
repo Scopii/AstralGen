@@ -1,6 +1,6 @@
 const RenderNodeRing = @import("../../renderCompiler/RenderCompilerData.zig").RenderCompilerData.RenderNodeRing;
-const VertexBufferUse = @import("../types/pass/VertexBufferUse.zig").VertexBufferUse;
 const VertexAttribute = @import("../types/pass/VertexAttribute.zig").VertexAttribute;
+const VertexBufferUse = @import("../types/pass/VertexBufferUse.zig").VertexBufUse;
 const IndexBufUse = @import("../types/pass/IndexBufferUse.zig").IndexBufUse;
 const ClearColor = @import("../types/pass/AttachmentUse.zig").ClearColor;
 const RenderState = @import("../types/pass/RenderState.zig").RenderState;
@@ -462,7 +462,7 @@ pub const CmdRecorder = struct {
         const hasMemBarrier = self.memBarrier != null;
 
         if (imgBarrierCount != 0 or bufBarrierCount != 0 or hasMemBarrier) {
-            if (rc.BARRIER_DEBUG) std.debug.print("BakeBarriers: {} Img, {} Buf, {} Mem {s}\n", .{ imgBarrierCount, bufBarrierCount, self.memBarrier, name });
+            if (rc.BARRIER_DEBUG) std.debug.print("BakeBarriers: {} Img, {} Buf, {} Mem {s}\n", .{ imgBarrierCount, bufBarrierCount, @intFromBool(hasMemBarrier), name });
 
             if (self.memBarrier) |memBarrier| {
                 try cmd.bakeBarriers(self.imgBarriers.items, self.bufBarriers.items, &.{memBarrier});

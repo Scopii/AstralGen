@@ -8,8 +8,8 @@ const DepthStencilAttFill = @import("AttachmentUse.zig").DepthStencilAttFill;
 const FixedList = @import("../../../.structures/FixedList.zig").FixedList;
 const ClearDepthStencil = @import("AttachmentUse.zig").ClearDepthStencil;
 const PassLink = @import("../../../renderGraph/components.zig").PassLink;
-const VertexBufferSlot = @import("VertexBufferUse.zig").VertexBufferSlot;
-const VertexBufferFill = @import("VertexBufferUse.zig").VertexBufferFill;
+const VertexBufferSlot = @import("VertexBufferUse.zig").VertexBufSlot;
+const VertexBufferFill = @import("VertexBufferUse.zig").VertexBufFill;
 const VertexAttribute = @import("VertexAttribute.zig").VertexAttribute;
 const IndexBufferSlot = @import("IndexBufferUse.zig").IndexBufSlot;
 const IndexBufferFill = @import("IndexBufferUse.zig").IndexBufFill;
@@ -209,12 +209,12 @@ pub const PassAttribute = union(enum) {
         return .{ .depthStencilAtt = DepthStencilAttSlot{ .tex = texLink, .stage = stage, .access = access, .layout = if (access.isReadOnly()) .ReadOnly else .Attachment, .clear = clear } };
     }
 
-    pub fn vertexBuf(bufInput: []const u8, binding: u32, stride: u32, inputRate: c_uint) PassAttribute {
-        return .{ .vertexBuffer = VertexBufferSlot{ .bufInput = bufInput, .binding = binding, .stride = stride, .inputRate = inputRate } };
+    pub fn vertexBuf(bufLink: BufferStringLink, binding: u32, stride: u32, inputRate: c_uint) PassAttribute {
+        return .{ .vertexBuffer = VertexBufferSlot{ .buf = bufLink, .binding = binding, .stride = stride, .inputRate = inputRate } };
     }
 
-    pub fn indexBuf(bufInput: []const u8, indexType: c_uint) PassAttribute {
-        return .{ .indexBuffer = IndexBufferSlot{ .bufInput = bufInput, .indexType = indexType } };
+    pub fn indexBuf(bufLink: BufferStringLink, indexType: c_uint) PassAttribute {
+        return .{ .indexBuffer = IndexBufferSlot{ .buf = bufLink, .indexType = indexType } };
     }
 
     pub fn vertexAttrib(location: u32, binding: u32, format: c_uint, offset: u32) PassAttribute {
@@ -340,7 +340,7 @@ pub const PassDefinition = struct {
         if (counts.meshOnly != 0) return error.GraphicsPassHasMeshNoTaskShader;
 
         if (counts.colorAtts > 8) return error.GraphicsPassHasTooManyColorAtts;
-        if (counts.depthStencilAtts > 1) return error.MeshOrTaskPassHasTooManyDepthStencilAtts;
+        if (counts.depthStencilAtts > 1) return error.GraphicsPassHasTooManyDepthStencilAtts;
 
         if (counts.vertBufs > 4) return error.GraphicsPassTooManyVertexBufs;
         if (counts.indexBufs > 1) return error.GraphicsPassHasTooManyIndexBufs;

@@ -44,6 +44,7 @@ pub const GraphSys = struct {
             const bufRefs = passLoad.bufRefs.constSlice()[bufRange.first..bufRange.last];
             for (bufRefs) |bufRef| {
                 if (bufRef.rootPassId) |rootPassId| {
+                    if (outputLoad.activePasses.isKeyUsed(rootPassId) == false) continue;
                     if (self.depDedupMap.isKeyUsed(rootPassId) == false) self.depDedupMap.insert(rootPassId, .{ .predecessor = rootPassId, .successor = bufRef.passId });
                 }
             }
@@ -52,7 +53,8 @@ pub const GraphSys = struct {
             const texRefs = passLoad.texRefs.constSlice()[texRange.first..texRange.last];
             for (texRefs) |texRef| {
                 if (texRef.rootPassId) |rootPassId| {
-                    if (self.depDedupMap.isKeyUsed(rootPassId) == false) self.depDedupMap.upsert(rootPassId, .{ .predecessor = rootPassId, .successor = texRef.passId });
+                    if (outputLoad.activePasses.isKeyUsed(rootPassId) == false) continue;
+                    if (self.depDedupMap.isKeyUsed(rootPassId) == false) self.depDedupMap.insert(rootPassId, .{ .predecessor = rootPassId, .successor = texRef.passId });
                 }
             }
             try self.dependencies.appendSlice(self.depDedupMap.getConstItems());

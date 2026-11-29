@@ -3,9 +3,9 @@ const ComputeIndirectExec = @import("../render/types/pass/PassDefinition.zig").C
 const RenderAssignerData = @import("../renderAssigner/RenderAssignerData.zig").RenderAssignerData;
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const VertexIndexedExec = @import("../render/types/pass/PassDefinition.zig").VertexIndexedExec;
-const VertexBufferFill = @import("../render/types/pass/VertexBufferUse.zig").VertexBufferFill;
+const VertexBufferFill = @import("../render/types/pass/VertexBufferUse.zig").VertexBufFill;
 const ClearDepthStencil = @import("../render/types/pass/AttachmentUse.zig").ClearDepthStencil;
-const VertexBufUse = @import("../render/types/pass/VertexBufferUse.zig").VertexBufferUse;
+const VertexBufUse = @import("../render/types/pass/VertexBufferUse.zig").VertexBufUse;
 const VertexAttribute = @import("../render/types/pass/VertexAttribute.zig").VertexAttribute;
 const RenderStateUnion = @import("../render/types/pass/RenderState.zig").RenderStateUnion;
 const TaskOrMeshExec = @import("../render/types/pass/PassDefinition.zig").TaskOrMeshExec;
@@ -312,7 +312,7 @@ pub const RenderCompilerSys = struct {
         deltaTime: f32,
     ) !void {
         const passName = try registry.getPassName(passId);
-        const pass = try registry.getPass(passName);
+        const pass = try registry.getPassById(passId);
         const mainOutputTexId = if (pass.outputTex) |outputId| assigner.texAssigns.getByKey(outputId) else null;
 
         const timerId = try startTimer(self, passName, .Pass);

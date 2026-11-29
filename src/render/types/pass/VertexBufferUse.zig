@@ -19,6 +19,6 @@ pub fn VertexBuffer(comptime BufType: type) type {
     };
 }
 
-pub const VertexBufferSlot = VertexBuffer(BufferStringLink);
-pub const VertexBufferFill = VertexBuffer(BufferLink);
-pub const VertexBufferUse = VertexBuffer(BufId);
+pub const VertexBufSlot = VertexBuffer(BufferStringLink);
+pub const VertexBufFill = VertexBuffer(BufferLink);
+pub const VertexBufUse = VertexBuffer(BufId);

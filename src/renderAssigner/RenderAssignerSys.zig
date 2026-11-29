@@ -357,7 +357,7 @@ pub const RenderAssignerSys = struct {
                 try rendererQueue.append(.{ .removeBuffer = transientBuf.bufId }); // (Stop Renderer missing?)
 
                 self.requests.append(.{ .destroyBuf = transientBuf.bufId }) catch return error.RenderAssignerRequestsFull;
-                std.debug.print("6.Resource Assigner: Transient Buf (BufId {}) Deletion send to Renderer\n", .{transientBuf.bufId});
+                std.debug.print("6.Resource Assigner: Transient Buf (BufId {}) Deletion send to Renderer\n", .{transientBuf.bufId.val()});
 
                 freeUpBufId(self, transientBuf.bufId);
                 self.unusedTransientBufs.swapRemove(@intCast(index));
@@ -374,7 +374,7 @@ pub const RenderAssignerSys = struct {
                 try rendererQueue.append(.{ .removeTexture = transientTex.texId }); // (Stop Renderer missing?)
 
                 self.requests.append(.{ .destroyTex = transientTex.texId }) catch return error.RenderAssignerRequestsFull;
-                std.debug.print("6.Resource Assigner: Transient Tex (TexId {}) Deletion send to Renderer\n", .{transientTex.texId});
+                std.debug.print("6.Resource Assigner: Transient Tex (TexId {}) Deletion send to Renderer\n", .{transientTex.texId.val()});
 
                 freeUpTexId(self, transientTex.texId);
                 self.unusedTransientTexes.swapRemove(@intCast(index));

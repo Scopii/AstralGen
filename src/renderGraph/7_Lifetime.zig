@@ -81,6 +81,7 @@ pub const LifetimeSys = struct {
                 .compositeIndex => |compIndex| {
                     const comp = composite.composites.constSlice()[compIndex];
                     const texPassId = comp.srcTexPassId;
+                    if (resource.transientTexDescs.isKeyUsed(texPassId) == false) continue; // ONLY TRANSIENT
 
                     if (self.texLifetimeMap.isKeyUsed(texPassId) == false) {
                         const lifetime = TexLifetime{ .texPassId = texPassId, .earliest = position, .latest = position };
@@ -97,12 +98,10 @@ pub const LifetimeSys = struct {
         try self.bufLifetimes.appendSlice(self.bufLifetimeMap.getConstItems());
 
         self.bufLifetimes.selectionSort(greaterGroup);
-        // self.bufLifetimes.defeatingQuicksort(lessThanGroup);
 
         try self.texLifetimes.appendSlice(self.texLifetimeMap.getConstItems());
 
         self.texLifetimes.selectionSort(greaterGroup);
-        // self.texLifetimes.defeatingQuicksort(lessThanGroup);
 
         // Debug
         if (debug) {
@@ -163,11 +162,6 @@ pub const LifetimeSys = struct {
         }
     }
 };
-
-fn lessThanGroup(group1: anytype, group2: anytype) bool {
-    if (group1.earliest != group2.earliest) return group1.earliest < group2.earliest;
-    return group1.last < group2.last;
-}
 
 fn greaterGroup(group1: anytype, group2: anytype) bool {
     if (group1.earliest != group2.earliest) return group1.earliest > group2.earliest;
