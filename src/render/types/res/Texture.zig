@@ -1,52 +1,11 @@
 const BarrierState = @import("../pass/RenderNode.zig").BarrierState;
-const TexId = @import("../../../.configs/idConfig.zig").TexId;
 const rc = @import("../../../.configs/renderConfig.zig");
 const vk = @import("../../../.modules/vk.zig").c;
 const vhE = @import("../../help/Enums.zig");
-const std = @import("std");
 
 pub const TextureState = struct {
-    writeStage: u64 = 0,
-    writeAccess: u64 = 0,
-    readStages: u64 = 0,
-    readAccess: u64 = 0,
+    sync: BarrierState = .{},
     layout: vhE.ImageLayout = .Undefined,
-};
-
-pub const TexInf = struct {
-    id: TexId,
-    mem: vhE.MemUsage,
-    typ: vhE.TexTyp,
-    texUse: vhE.TexUsage,
-    descriptors: vhE.TexDescriptorUsage,
-    width: u32,
-    height: u32,
-    depth: u32 = 1,
-    update: vhE.UpdateType,
-    resize: vhE.ResizeType = .Block,
-
-    pub fn create(texInf: TexInf) TexInf {
-        return texInf;
-    }
-
-    pub fn guessMemoryCost(self: *const TexInf) u64 {
-        const bytesPerPixel = self.typ.bytesPerPixel();
-        const rawMemory = @as(u64, self.width) * @as(u64, self.height) * @as(u64, self.depth) * bytesPerPixel;
-
-        return switch (self.update) {
-            .Rarely => rawMemory,
-            .Often, .PerFrame => if (self.share == .transient and rc.FRAME_GRAPH_TRANSIENTS_PER_FRAME_IN_FLIGHT) rawMemory * rc.MAX_IN_FLIGHT else rawMemory,
-
-            // .Rarely, .Often, .PerFrame => rawMemory,
-        };
-    }
-
-    pub fn guessNativeMemoryCost(self: *const TexInf) u64 {
-        const bytesPerPixel = self.typ.bytesPerPixel();
-        const rawMemory = @as(u64, self.width) * @as(u64, self.height) * @as(u64, self.depth) * bytesPerPixel;
-
-        return rawMemory;
-    }
 };
 
 pub const SimpleTexture = struct {

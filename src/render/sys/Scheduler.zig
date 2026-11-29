@@ -55,7 +55,7 @@ pub const Scheduler = struct {
         for (targetIndices, 0..) |index, i| {
             const swapchain = swapMan.getTargetByIndex(index);
             waitInfos[i] = createSemaphoreSubmitInfo(swapchain.acquireSems[self.flightId], .ColorAtt, 0);
-            signalInfos[i] = createSemaphoreSubmitInfo(swapchain.renderSems[swapchain.curIndex], .BotOfPipe, 0);
+            signalInfos[i] = createSemaphoreSubmitInfo(swapchain.renderSems[swapchain.curIndex], .AllCmds, 0);
         }
         const cmdSlice = &[_]vk.VkCommandBufferSubmitInfo{cmd.createSubmitInfo()};
         try queue.submit(waitInfos[0..targetIndices.len], cmdSlice, signalInfos[0 .. targetIndices.len + 1]);

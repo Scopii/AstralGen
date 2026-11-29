@@ -1,15 +1,17 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const PhysTexLifetime = @import("../renderGraph/components.zig").SharedTexture;
-const PhysBufLifetime = @import("../renderGraph/components.zig").SharedBuffer;
+const SharedTexture = @import("../renderGraph/components.zig").SharedTexture;
+const SharedBuffer = @import("../renderGraph/components.zig").SharedBuffer;
 const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
 const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const OptimizerData = @import("6_Optimizer.zig").OptimizerData;
+const CompositeData = @import("5.2_Composite.zig").CompositeData;
 const ResourceData = @import("5.5_Resource.zig").ResourceData;
 const LifetimeData = @import("7_Lifetime.zig").LifetimeData;
 const PassId = @import("../.configs/idConfig.zig").PassId;
@@ -17,67 +19,83 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const ShareData = struct {
-    sharedBuffers: FixedList(PhysBufLifetime, rc.BUF_MAX) = .{},
-    sharedTextures: FixedList(PhysTexLifetime, rc.TEX_MAX) = .{},
+    sharedBuffers: SimpleIdMap(SharedBuffer, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
+    sharedTextures: SimpleIdMap(SharedTexture, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
 
-    bufShareIndices: LinkedIdMap(u16, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    texShareIndices: LinkedIdMap(u16, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
-
-    bufClearIndices: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
     bufClears: FixedList(struct { bufPassId: BufPassId, passPosition: u16 }, rc.BUF_MAX) = .{},
+    bufClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), 0) = .{},
 
-    texClearIndices: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
-    texClear: FixedList(struct { texPassId: TexPassId, passPosition: u16 }, rc.TEX_MAX) = .{},
+    texAttClears: LinkedIdMap(PassId, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    texClears: FixedList(struct { texPassId: TexPassId, passPosition: u16 }, rc.TEX_MAX) = .{},
+    texClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), 0) = .{},
 };
 
 pub const ShareSys = struct {
-    pub fn build(self: *ShareData, resource: *const ResourceData, optimizer: *const OptimizerData, lifetime: *const LifetimeData, registry: *const RenderRegistryData, debug: bool) !void {
+    pub fn build(
+        self: *ShareData,
+        resource: *const ResourceData,
+        composite: *const CompositeData,
+        optimizer: *const OptimizerData,
+        lifetime: *const LifetimeData,
+        registry: *const RenderRegistryData,
+        debug: bool,
+    ) !void {
         // Cleanup and Prep
-        self.sharedTextures.clear();
         self.sharedBuffers.clear();
-
-        self.texShareIndices.clear();
-        self.bufShareIndices.clear();
+        self.sharedTextures.clear();
 
         self.bufClearIndices.clear();
         self.bufClears.clear();
 
+        self.texAttClears.clear();
         self.texClearIndices.clear();
-        self.texClear.clear();
+        self.texClears.clear();
 
         // Building Buf Clears (Based on Lifetimes being Sorted)
         for (lifetime.bufLifetimes.constSlice()) |bufLifetime| {
             try self.bufClears.append(.{ .bufPassId = bufLifetime.bufPassId, .passPosition = bufLifetime.earliest });
 
-            const passId = optimizer.optimizedGraph.getConstItems()[bufLifetime.earliest].passId;
+            const nodeIndex = bufLifetime.earliest;
 
-            if (self.bufClearIndices.isKeyUsed(passId) == false) {
-                self.bufClearIndices.insert(passId, .{ .first = @intCast(self.bufClears.len - 1), .last = @intCast(self.bufClears.len) });
-            } else self.bufClearIndices.getPtrByKey(passId).last = @intCast(self.bufClears.len);
+            if (self.bufClearIndices.isKeyUsed(nodeIndex) == false) {
+                self.bufClearIndices.insert(nodeIndex, .{ .first = @intCast(self.bufClears.len - 1), .last = @intCast(self.bufClears.len) });
+            } else self.bufClearIndices.getPtrByKey(nodeIndex).last = @intCast(self.bufClears.len);
         }
 
         // Building Tex Clears (Based on Lifetimes being Sorted)
         for (lifetime.texLifetimes.constSlice()) |texLifetime| {
-            try self.texClear.append(.{ .texPassId = texLifetime.texPassId, .passPosition = texLifetime.earliest });
+            const nodeIndex = texLifetime.earliest;
 
-            const passId = optimizer.optimizedGraph.getConstItems()[texLifetime.earliest].passId;
+            if (rc.FRAME_GRAPH_ALLOW_LOAD_OP_CLEAR == true) {
+                switch (optimizer.graphMemNodes.constSlice()[nodeIndex].element) {
+                    .passId => |passId| {
+                        if (texLifetime.firstUseIsAttachment) {
+                            self.texAttClears.upsert(texLifetime.texPassId, passId);
+                            continue;
+                        }
+                    },
+                    .compositeIndex => {},
+                }
+            }
 
-            if (self.texClearIndices.isKeyUsed(passId) == false) {
-                self.texClearIndices.insert(passId, .{ .first = @intCast(self.texClear.len - 1), .last = @intCast(self.texClear.len) });
-            } else self.texClearIndices.getPtrByKey(passId).last = @intCast(self.texClear.len);
+            try self.texClears.append(.{ .texPassId = texLifetime.texPassId, .passPosition = texLifetime.earliest });
+
+            if (self.texClearIndices.isKeyUsed(nodeIndex) == false) {
+                self.texClearIndices.insert(nodeIndex, .{ .first = @intCast(self.texClears.len - 1), .last = @intCast(self.texClears.len) });
+            } else self.texClearIndices.getPtrByKey(nodeIndex).last = @intCast(self.texClears.len);
         }
 
         // Buffer Share
         for (lifetime.bufLifetimes.constSlice()) |bufLifetime| {
             var candidateIndex: ?u16 = null;
             const bufPassId = bufLifetime.bufPassId;
-            const newDesc = resource.activeBufDescs.getByKey(bufPassId);
+            const newDesc = resource.transientBufDescs.getByKey(bufPassId);
 
-            const earliest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.optimizedGraph.getConstItems()[bufLifetime.earliest].level else bufLifetime.earliest;
-            const latest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.optimizedGraph.getConstItems()[bufLifetime.latest].level else bufLifetime.latest;
+            const earliest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.graphMemNodes.constSlice()[bufLifetime.earliest].level else bufLifetime.earliest;
+            const latest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.graphMemNodes.constSlice()[bufLifetime.latest].level else bufLifetime.latest;
 
             if (rc.FRAME_GRAPH_SKIP_SHARING == false) {
-                for (self.sharedBuffers.slice(), 0..) |*physLifetime, index| {
+                for (self.sharedBuffers.getItems(), 0..) |*physLifetime, index| {
                     const candidateDesc = physLifetime.bufDesc;
 
                     if (physLifetime.latest < earliest) {
@@ -91,11 +109,9 @@ pub const ShareSys = struct {
             }
 
             if (candidateIndex) |candidate| {
-                self.bufShareIndices.upsert(bufPassId, candidate);
+                self.sharedBuffers.link(candidate, bufPassId);
             } else {
-                const newIndex: u16 = @intCast(self.sharedBuffers.len);
-                try self.sharedBuffers.append(.{ .earliest = earliest, .latest = latest, .bufDesc = newDesc });
-                self.bufShareIndices.upsert(bufPassId, newIndex);
+                self.sharedBuffers.upsert(bufPassId, .{ .earliest = earliest, .latest = latest, .bufDesc = newDesc });
             }
         }
 
@@ -103,15 +119,15 @@ pub const ShareSys = struct {
         for (lifetime.texLifetimes.constSlice()) |texLifetime| {
             var candidateIndex: ?u16 = null;
             var chosenDesc: TexDesc = undefined;
-            
-            const texPassId = texLifetime.texPassId;
-            const newDesc = resource.activeTexDescs.getByKey(texPassId);
 
-            const earliest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.optimizedGraph.getConstItems()[texLifetime.earliest].level else texLifetime.earliest;
-            const latest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.optimizedGraph.getConstItems()[texLifetime.latest].level else texLifetime.latest;
+            const texPassId = texLifetime.texPassId;
+            const newDesc = resource.transientTexDescs.getByKey(texPassId);
+
+            const earliest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.graphMemNodes.constSlice()[texLifetime.earliest].level else texLifetime.earliest;
+            const latest = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) optimizer.graphMemNodes.constSlice()[texLifetime.latest].level else texLifetime.latest;
 
             if (rc.FRAME_GRAPH_SKIP_SHARING == false) {
-                for (self.sharedTextures.slice(), 0..) |*physLifetime, index| {
+                for (self.sharedTextures.getItems(), 0..) |*physLifetime, index| {
                     const candidateDesc = physLifetime.texDesc;
 
                     // Try Exact Fit
@@ -137,14 +153,12 @@ pub const ShareSys = struct {
             }
 
             if (candidateIndex) |candidate| {
-                const slot = &self.sharedTextures.slice()[candidate];
+                const slot = &self.sharedTextures.getItems()[candidate];
                 slot.latest = latest;
                 slot.texDesc = chosenDesc;
-                self.texShareIndices.upsert(texPassId, candidate);
+                self.sharedTextures.link(candidate, texPassId);
             } else {
-                const newIndex: u16 = @intCast(self.sharedTextures.len);
-                try self.sharedTextures.append(.{ .earliest = earliest, .latest = latest, .texDesc = newDesc });
-                self.texShareIndices.upsert(texPassId, newIndex);
+                self.sharedTextures.upsert(texPassId, .{ .earliest = earliest, .latest = latest, .texDesc = newDesc });
             }
         }
 
@@ -154,26 +168,28 @@ pub const ShareSys = struct {
 
             var totalMemEstimate: u64 = 0;
 
-            for (self.sharedBuffers.constSlice(), 0..) |sharedLifetime, i| {
+            for (self.sharedBuffers.getConstItems(), 0..) |sharedLifetime, i| {
                 const memEstimate = sharedLifetime.bufDesc.guessMemoryCost();
                 totalMemEstimate += memEstimate;
                 std.debug.print("- {}. Shared Buf (Lifetime {} -> {}) (Memory: {} bytes)\n", .{ i, sharedLifetime.earliest, sharedLifetime.latest, memEstimate });
             }
-            for (self.sharedTextures.constSlice(), 0..) |sharedLifetime, i| {
+            for (self.sharedTextures.getConstItems(), 0..) |sharedLifetime, i| {
                 const memEstimate = sharedLifetime.texDesc.guessMemoryCost();
                 totalMemEstimate += memEstimate;
                 std.debug.print("- {}. Shared Tex (Lifetime {} -> {}) (Memory: {} bytes)\n", .{ i, sharedLifetime.earliest, sharedLifetime.latest, memEstimate });
             }
             std.debug.print("Total Memory Estimate: {} bytes\n\n", .{totalMemEstimate});
 
-            for (self.bufShareIndices.getConstItems(), 0..) |sharedIndex, i| {
-                const resKey = self.bufShareIndices.getKeyByIndex(@intCast(i));
-                const resName = try registry.getBufferName(resKey);
-                std.debug.print("- {}. Buf {s} -> Shared Index {}\n", .{ i, resName, sharedIndex });
+            for (resource.transientBufDescs.getConstItems(), 0..) |_, i| {
+                const bufPassId = resource.transientBufDescs.getKeyByIndex(@intCast(i));
+                const sharedIndex = self.sharedBuffers.getIndexByKey(bufPassId);
+                const bufName = try registry.getBufferName(bufPassId);
+                std.debug.print("- {}. Buf {s} -> Shared Index {}\n", .{ i, bufName, sharedIndex });
             }
-            for (self.texShareIndices.getConstItems(), 0..) |sharedIndex, i| {
-                const resKey = self.texShareIndices.getKeyByIndex(@intCast(i));
-                const resName = try registry.getTextureName(resKey);
+            for (resource.transientTexDescs.getConstItems(), 0..) |_, i| {
+                const texPassId = resource.transientTexDescs.getKeyByIndex(@intCast(i));
+                const sharedIndex = self.sharedTextures.getIndexByKey(texPassId);
+                const resName = try registry.getTextureName(texPassId);
                 std.debug.print("- {}. Tex {s} -> Shared Index {}\n", .{ i, resName, sharedIndex });
             }
             std.debug.print("\n", .{});
@@ -181,20 +197,35 @@ pub const ShareSys = struct {
             for (self.bufClearIndices.getConstItems()) |bufClearIndices| {
                 for (self.bufClears.constSlice()[bufClearIndices.first..bufClearIndices.last]) |bufClear| {
                     const bufName = try registry.getBufferName(bufClear.bufPassId);
-                    const passId = optimizer.optimizedGraph.getConstItems()[bufClear.passPosition].passId;
-                    const passName = try registry.getPassName(passId);
-                    std.debug.print("- Pass {s} clears {s} (Buf)\n", .{ passName, bufName });
+                    const graphNode = optimizer.graphMemNodes.constSlice()[bufClear.passPosition];
+
+                    const name = switch (graphNode.element) {
+                        .passId => |passId| try registry.getPassName(passId),
+                        .compositeIndex => |compIndex| composite.composites.constSlice()[compIndex].name.get(),
+                    };
+                    std.debug.print("- {s} {s} clears {s} (Buf)\n", .{ @tagName(graphNode.element), name, bufName });
                 }
             }
 
             for (self.texClearIndices.getConstItems()) |texClearIndices| {
-                for (self.texClear.constSlice()[texClearIndices.first..texClearIndices.last]) |texClear| {
+                for (self.texClears.constSlice()[texClearIndices.first..texClearIndices.last]) |texClear| {
                     const texName = try registry.getTextureName(texClear.texPassId);
-                    const passId = optimizer.optimizedGraph.getConstItems()[texClear.passPosition].passId;
-                    const passName = try registry.getPassName(passId);
-                    std.debug.print("- Pass {s} clears {s} (Tex)\n", .{ passName, texName });
+                    const graphNode = optimizer.graphMemNodes.constSlice()[texClear.passPosition];
+
+                    const name = switch (graphNode.element) {
+                        .passId => |passId| try registry.getPassName(passId),
+                        .compositeIndex => |compIndex| composite.composites.constSlice()[compIndex].name.get(),
+                    };
+                    std.debug.print("- {s} {s} clears {s} (Tex)\n", .{ @tagName(graphNode.element), name, texName });
                 }
                 std.debug.print("\n", .{});
+            }
+
+            for (self.texAttClears.getConstItems(), 0..) |texClearPass, i| {
+                const texPassId = self.texAttClears.getKeyByIndex(@intCast(i));
+                const texName = try registry.getTextureName(texPassId);
+                const passName = try registry.getPassName(texClearPass);
+                std.debug.print("- Pass {s} clears {s} (Tex) with LOAD_OP\n", .{ passName, texName });
             }
             std.debug.print("\n", .{});
         }
@@ -214,6 +245,9 @@ fn greaterPosition(clear1: anytype, clear2: anytype) bool {
 }
 
 fn tryCompatibleTexDesc(texDesc1: *const TexDesc, texDesc2: *const TexDesc) ?TexDesc {
+    var mergedUse = texDesc1.texUse;
+    mergedUse.merge(texDesc2.texUse);
+
     const compatible =
         if (texDesc1.share == texDesc2.share and
         texDesc1.mem == texDesc2.mem and
@@ -236,18 +270,8 @@ fn tryCompatibleTexDesc(texDesc1: *const TexDesc, texDesc2: *const TexDesc) ?Tex
             .update = texDesc1.update,
             .fitPass = texDesc1.fitPass, // Only used by graph
             .resize = .Block,
-            .descriptors = if (texDesc1.descriptors == .StorageSampled or
-                texDesc2.descriptors == .StorageSampled or
-                texDesc1.descriptors != texDesc2.descriptors) .StorageSampled else texDesc1.descriptors,
-
-            .texUse = .{
-                .colorAtt = if (texDesc1.texUse.colorAtt | texDesc2.texUse.colorAtt) true else false,
-                .depthAtt = if (texDesc1.texUse.depthAtt | texDesc2.texUse.depthAtt) true else false,
-                .storage = if (texDesc1.texUse.storage | texDesc2.texUse.storage) true else false,
-                .sampled = if (texDesc1.texUse.sampled | texDesc2.texUse.sampled) true else false,
-                .transferSrc = if (texDesc1.texUse.transferSrc | texDesc2.texUse.transferSrc) true else false,
-                .transferDst = if (texDesc1.texUse.transferDst | texDesc2.texUse.transferDst) true else false,
-            },
+            .descriptors = mergedUse.getDescriptorUsage(),
+            .texUse = mergedUse,
         };
     }
 

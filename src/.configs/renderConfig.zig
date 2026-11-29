@@ -57,7 +57,9 @@ pub const FRAME_GRAPH_AGGRESSIVE_TEXTURE_SHARE = true;
 pub const FRAME_GRAPH_PREFER_EXACT_TEXTURE_SHARE = true;
 pub const FRAME_GRAPH_INSERT_MANUAL_DEPENDENCY_PASSES = false;
 pub const FRAME_GRAPH_TRANSIENTS_PER_FRAME_IN_FLIGHT = false;
-pub const FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES = false;
+pub const FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES = true;
+
+pub const FRAME_GRAPH_ALLOW_LOAD_OP_CLEAR = true;
 
 // pub const FRAME_GRAPH_OPTIMIZE_CLEARS = false;
 // pub const FRAME_GRAPH_OPTIMIZE_COMPOSITES = false;
@@ -77,7 +79,7 @@ pub const EARLY_GPU_WAIT = true; // (Reflex Mode)
 pub const MAX_IN_FLIGHT: u16 = 2; // (Frames)
 pub const DESIRED_SWAPCHAIN_IMAGES: u8 = 3;
 pub const DISPLAY_MODE = vk.VK_PRESENT_MODE_IMMEDIATE_KHR; //vk.VK_PRESENT_MODE_IMMEDIATE_KHR
-pub const MAX_WINDOWS: u8 = 8;
+pub const MAX_WINDOWS = 8; // Shouldnt be too large!
 pub const COMPOSITE_TEX_STRETCH = false;
 pub const INITIAL_SWAPCHAIN_COLOR: ClearColor = .{ .R = 0.0, .G = 0.0, .B = 0.1, .A = 1.0 };
 

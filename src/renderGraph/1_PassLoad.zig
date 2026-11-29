@@ -3,9 +3,11 @@ const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
 const TexReference = @import("../renderGraph/components.zig").TexReference;
 const BufReference = @import("../renderGraph/components.zig").BufReference;
 const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
+const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
 const Dependency = @import("../renderGraph/components.zig").Dependency;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
+const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexUsage = @import("../render/help/Enums.zig").TexUsage;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
@@ -14,11 +16,11 @@ const std = @import("std");
 pub const PassLoadData = struct {
     bufRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
     bufRefs: FixedList(BufReference, rc.PASS_MAX * rc.BUF_MAX) = .{},
+    bufDedupMap: SimpleIdMap(BufReference, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
 
     texRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
     texRefs: FixedList(TexReference, rc.PASS_MAX * rc.TEX_MAX) = .{},
-
-    texUsages: LinkedIdMap(TexUsage, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    texDedupMap: SimpleIdMap(TexReference, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
 
     dependencyRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
     dependencys: FixedList(Dependency, rc.PASS_MAX * 10) = .{}, // 10 is a reasonable guess!
@@ -32,8 +34,6 @@ pub const PassLoadSys = struct {
         self.texRanges.clear();
         self.texRefs.clear();
 
-        self.texUsages.clear();
-
         self.dependencyRanges.clear();
         self.dependencys.clear();
 
@@ -43,96 +43,82 @@ pub const PassLoadSys = struct {
             const bufStart = self.bufRefs.len;
             const depStart = self.dependencys.len;
 
+            self.bufDedupMap.clear();
+            self.texDedupMap.clear();
+
             for (passDef.passProperties.constSlice()) |attribute| {
                 switch (attribute) {
                     .vertexAttribute, .renderState, .shaderInf => {},
 
-                    .bufSlot => |bufSlot| {
-                        const rootPassId = bufSlot.bufLink.from orelse null;
-                        const bufRef = BufReference{ .bufPassId = bufSlot.bufLink.in, .passId = passId, .rootPassId = rootPassId, .access = if (bufSlot.access.isReadOnly()) .read else .write };
-                        try self.bufRefs.append(bufRef);
-                    },
-
-                    .vertexBuffer => |vertSlot| {
-                        const bufRef = BufReference{ .bufPassId = vertSlot.bufPassId, .passId = passId, .rootPassId = null, .access = .read }; // Read should be verified!
-                        try self.bufRefs.append(bufRef);
-                    },
-
-                    .indexBuffer => |indexSlot| {
-                        const bufRef = BufReference{ .bufPassId = indexSlot.bufPassId, .passId = passId, .rootPassId = null, .access = .read }; // Read should be verified!
-                        try self.bufRefs.append(bufRef);
-                    },
-
-                    inline .texLink, .bufLink => |texLink| {
-                        if (texLink.from) |rootPass| {
-                            try self.dependencys.append(Dependency{ .predecessor = rootPass, .successor = passId });
-                        } else return error.LinkOrderingWithoutFrom;
-                    },
                     .passLink => |passDep| {
                         try self.dependencys.append(Dependency{ .predecessor = passDep, .successor = passId });
                     },
 
-                    .colorAtt => |texSlotTypes| {
-                        const texPassId = texSlotTypes.texLink.in;
+                    inline .texLink, .bufLink => |texLink| {
+                        if (texLink.from) |rootPass| try self.dependencys.append(Dependency{ .predecessor = rootPass, .successor = passId });
+                    },
 
-                        const texRef = TexReference{
-                            .texPassId = texSlotTypes.texLink.in,
-                            .passId = passId,
-                            .rootPassId = texSlotTypes.texLink.from,
-                            .access = if (texSlotTypes.access.isReadOnly()) .read else .write,
-                        };
-                        try self.texRefs.append(texRef);
+                    inline .vertexBuffer, .indexBuffer, .bufSlot => |bufSlot| {
+                        if (self.bufDedupMap.isKeyUsed(bufSlot.buf.in) == true) {
+                            const existingRef = self.bufDedupMap.getPtrByKey(bufSlot.buf.in);
 
-                        if (self.texUsages.isKeyUsed(texPassId) == true) {
-                            const curUsage = self.texUsages.getPtrByKey(texPassId);
-                            curUsage.colorAtt = true;
-                            curUsage.sampled = true;
+                            existingRef.isWrite |= bufSlot.access.isWrite();
+
+                            if (bufSlot.buf.from) |from| {
+                                if (existingRef.rootPassId) |rootPassId| {
+                                    if (rootPassId != from) return error.ConflictingResourceFrom;
+                                } else existingRef.rootPassId = from;
+                            }
                         } else {
-                            self.texUsages.insert(texPassId, .{ .colorAtt = true, .sampled = true });
+                            const bufRef = BufReference{
+                                .bufPassId = bufSlot.buf.in,
+                                .passId = passId,
+                                .rootPassId = bufSlot.buf.from,
+                                .isWrite = bufSlot.access.isWrite(),
+                            };
+                            self.bufDedupMap.insert(bufSlot.buf.in, bufRef);
                         }
                     },
 
-                    .texSlot => |texSlotTypes| {
-                        const texPassId = texSlotTypes.texLink.in;
-
-                        const texRef = TexReference{
-                            .texPassId = texSlotTypes.texLink.in,
-                            .passId = passId,
-                            .rootPassId = texSlotTypes.texLink.from,
-                            .access = if (texSlotTypes.access.isReadOnly()) .read else .write,
+                    inline .depthStencilAtt, .texSlot, .colorAtt => |texSlot, tag| {
+                        const texPassId = texSlot.tex.in;
+                        const slotUsage = switch (tag) {
+                            .texSlot => switch (texSlot.descUse) {
+                                .Storage => TexUsage{ .storage = true },
+                                .Sampled => TexUsage{ .sampled = true },
+                            },
+                            .colorAtt => TexUsage{ .colorAtt = true },
+                            .depthStencilAtt => TexUsage{ .depthAtt = true },
+                            else => unreachable,
                         };
-                        try self.texRefs.append(texRef);
 
-                        if (self.texUsages.isKeyUsed(texPassId) == true) {
-                            const curUsage = self.texUsages.getPtrByKey(texPassId);
-                            curUsage.sampled = true;
-                            if (texSlotTypes.descUse == .Storage) curUsage.storage = true;
+                        if (self.texDedupMap.isKeyUsed(texPassId) == true) {
+                            const existingRef = self.texDedupMap.getPtrByKey(texPassId);
+
+                            existingRef.isWrite = existingRef.isWrite or texSlot.access.isWrite();
+                            existingRef.usage.merge(slotUsage);
+
+                            if (texSlot.tex.from) |from| {
+                                if (existingRef.rootPassId) |rootPassId| {
+                                    if (rootPassId != from) return error.ConflictingResourceFrom;
+                                } else existingRef.rootPassId = from;
+                            }
                         } else {
-                            if (texSlotTypes.descUse == .Storage) self.texUsages.insert(texPassId, .{ .storage = true, .sampled = true }) else self.texUsages.insert(texPassId, .{ .sampled = true });
-                        }
-                    },
-
-                    inline .depthAtt, .stencilAtt => |texSlotTypes| {
-                        const texPassId = texSlotTypes.texLink.in;
-
-                        const texRef = TexReference{
-                            .texPassId = texSlotTypes.texLink.in,
-                            .passId = passId,
-                            .rootPassId = texSlotTypes.texLink.from,
-                            .access = if (texSlotTypes.access.isReadOnly()) .read else .write,
-                        };
-                        try self.texRefs.append(texRef);
-
-                        if (self.texUsages.isKeyUsed(texPassId) == true) {
-                            const curUsage = self.texUsages.getPtrByKey(texPassId);
-                            curUsage.sampled = true;
-                            curUsage.depthAtt = true;
-                        } else {
-                            self.texUsages.insert(texPassId, .{ .depthAtt = true, .sampled = true });
+                            const texRef = TexReference{
+                                .texPassId = texSlot.tex.in,
+                                .passId = passId,
+                                .rootPassId = texSlot.tex.from,
+                                .isWrite = texSlot.access.isWrite(),
+                                .usage = slotUsage,
+                            };
+                            self.texDedupMap.insert(texPassId, texRef);
                         }
                     },
                 }
             }
+
+            try self.texRefs.appendSlice(self.texDedupMap.getConstItems());
+            try self.bufRefs.appendSlice(self.bufDedupMap.getConstItems());
 
             self.texRanges.upsert(passId, .{ .first = @intCast(texStart), .last = @intCast(self.texRefs.len) });
             self.bufRanges.upsert(passId, .{ .first = @intCast(bufStart), .last = @intCast(self.bufRefs.len) });

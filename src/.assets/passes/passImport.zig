@@ -9,7 +9,7 @@ pub const VertexExec = @import("../../../src/render/types/pass/PassDefinition.zi
 pub const VertexIndexedExec = @import("../../../src/render/types/pass/PassDefinition.zig").VertexIndexedExec;
 
 pub const VertexBufferSlot = @import("../../../src/render/types/pass/VertexBufferUse.zig").VertexBufferSlot;
-pub const IndexBufferSlot = @import("../../../src/render/types/pass/IndexBufferUse.zig").IndexBufferSlot;
+pub const IndexBufferSlot = @import("../../../src/render/types/pass/IndexBufferUse.zig").IndexBufSlot;
 pub const AttachmentSlot = @import("../../../src/render/types/pass/AttachmentUse.zig").AttachmentSlot;
 pub const TextureSlot = @import("../../../src/render/types/pass/TextureUse.zig").TextureSlot;
 pub const BufferSlot = @import("../../../src/render/types/pass/BufferUse.zig").BufferSlot;

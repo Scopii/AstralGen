@@ -4,10 +4,10 @@ const LinkedMap = @import("../../.structures/LinkedMap.zig").LinkedMap;
 const DescriptorMan = @import("DescriptorMan.zig").DescriptorMan;
 const KeyPool = @import("../../.structures/KeyPool.zig").KeyPool;
 const Texture = @import("../types/res/Texture.zig").Texture;
+const TexDesc = @import("../types/res/Texture.zig").TexDesc;
 const TexId = @import("../../.configs/idConfig.zig").TexId;
 const BufId = @import("../../.configs/idConfig.zig").BufId;
-const TexInf = @import("../types/res/Texture.zig").TexInf;
-const BufInf = @import("../types/res/Buffer.zig").BufInf;
+const BufDesc = @import("../types/res/Buffer.zig").BufDesc;
 const Buffer = @import("../types/res/Buffer.zig").Buffer;
 const rc = @import("../../.configs/renderConfig.zig");
 const vk = @import("../../.modules/vk.zig").c;
@@ -79,33 +79,33 @@ pub const ResourceMan = struct {
         };
     }
 
-    pub fn addTex(self: *ResourceMan, inf: TexInf, curFrame: u64, flightId: u8, data: anytype) !void {
-        var tex = try self.vma.allocDefinedTexture(&inf);
+    pub fn addTex(self: *ResourceMan, id: TexId, desc: TexDesc, curFrame: u64, flightId: u8, data: anytype) !void {
+        var tex = try self.vma.allocDefinedTexture(&desc);
         try self.descMan.queueTextureDescriptor(&tex);
-        self.textures.upsert(inf.id, tex);
+        self.textures.upsert(id, tex);
 
         if (rc.RESOURCE_DEBUG == true) {
-            std.debug.print("Texture (ID {}) Created! ", .{inf.id.val()});
+            std.debug.print("Texture (ID {}) Created! ", .{id.val()});
             self.vma.printMemoryInfo(tex.allocation);
         }
 
-        if (data != null) try self.updateTex(inf.id, curFrame, flightId, data);
-        if (rc.RESOURCE_DEBUG == true) std.debug.print("Texture added! (ID {}) (Frame {}) ({}) ({})\n", .{ inf.id.val(), curFrame, inf.typ, tex.update });
+        if (data != null) try self.updateTex(id, curFrame, flightId, data);
+        if (rc.RESOURCE_DEBUG == true) std.debug.print("Texture added! (ID {}) (Frame {}) ({}) ({})\n", .{ id.val(), curFrame, desc.typ, tex.update });
     }
 
-    pub fn addBuf(self: *ResourceMan, inf: BufInf, curFrame: u64, flightId: u8, data: anytype) !void {
-        var buf = try self.vma.allocDefinedBuffer(&inf);
+    pub fn addBuf(self: *ResourceMan, id: BufId, desc: BufDesc, curFrame: u64, flightId: u8, data: anytype) !void {
+        var buf = try self.vma.allocDefinedBuffer(&desc);
 
-        try self.descMan.queueBufferDescriptor(buf.gpuAddress, inf.len * inf.elementSize, inf.typ, &buf);
-        self.buffers.upsert(inf.id, buf);
+        try self.descMan.queueBufferDescriptor(buf.gpuAddress, desc.len * desc.elementSize, desc.typ, &buf);
+        self.buffers.upsert(id, buf);
 
         if (rc.RESOURCE_DEBUG == true) {
-            std.debug.print("Buffer (ID {}) Created! ", .{inf.id.val()});
+            std.debug.print("Buffer (ID {}) Created! ", .{id.val()});
             self.vma.printMemoryInfo(buf.allocation);
         }
 
-        if (data != null) try self.updateBuf(inf.id, curFrame, flightId, data);
-        if (rc.RESOURCE_DEBUG == true) std.debug.print("Buffer added! (ID {}) (Frame {}) ({}) ({})\n", .{ inf.id.val(), curFrame, inf.typ, buf.update });
+        if (data != null) try self.updateBuf(id, curFrame, flightId, data);
+        if (rc.RESOURCE_DEBUG == true) std.debug.print("Buffer added! (ID {}) (Frame {}) ({}) ({})\n", .{ id, curFrame, desc.typ, buf.update });
     }
 
     pub fn removeTex(self: *ResourceMan, id: TexId, curFrame: u64) !void {

@@ -4,21 +4,21 @@ const RenderAssignerData = @import("../renderAssigner/RenderAssignerData.zig").R
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const VertexIndexedExec = @import("../render/types/pass/PassDefinition.zig").VertexIndexedExec;
 const VertexBufferFill = @import("../render/types/pass/VertexBufferUse.zig").VertexBufferFill;
-const VertexBufferUse = @import("../render/types/pass/VertexBufferUse.zig").VertexBufferUse;
+const ClearDepthStencil = @import("../render/types/pass/AttachmentUse.zig").ClearDepthStencil;
+const VertexBufUse = @import("../render/types/pass/VertexBufferUse.zig").VertexBufferUse;
 const VertexAttribute = @import("../render/types/pass/VertexAttribute.zig").VertexAttribute;
-const IndexBufferFill = @import("../render/types/pass/IndexBufferUse.zig").IndexBufferFill;
 const RenderStateUnion = @import("../render/types/pass/RenderState.zig").RenderStateUnion;
 const TaskOrMeshExec = @import("../render/types/pass/PassDefinition.zig").TaskOrMeshExec;
-const IndexBufferUse = @import("../render/types/pass/IndexBufferUse.zig").IndexBufferUse;
-const AttachmentFill = @import("../render/types/pass/AttachmentUse.zig").AttachmentFill;
 const RenderGraphData = @import("../renderGraph/RenderGraphData.zig").RenderGraphData;
-const CompositeFill = @import("../render/types/pass/RenderNode.zig").CompositeFill;
+const IndexBufFill = @import("../render/types/pass/IndexBufferUse.zig").IndexBufFill;
+const IndexBufUse = @import("../render/types/pass/IndexBufferUse.zig").IndexBufUse;
+const ColorAttFill = @import("../render/types/pass/AttachmentUse.zig").ColorAttFill;
+const ColorAttSlot = @import("../render/types/pass/AttachmentUse.zig").ColorAttSlot;
 const CompositeNode = @import("../render/types/pass/RenderNode.zig").CompositeNode;
 const VertexExec = @import("../render/types/pass/PassDefinition.zig").VertexExec;
 const BarrierState = @import("../render/types/pass/RenderNode.zig").BarrierState;
 const RenderCompilerData = @import("RenderCompilerData.zig").RenderCompilerData;
 const ClearColor = @import("../render/types/pass/AttachmentUse.zig").ClearColor;
-const ClearDepth = @import("../render/types/pass/AttachmentUse.zig").ClearDepth;
 const RenderState = @import("../render/types/pass/RenderState.zig").RenderState;
 const BarrierMask = @import("../render/types/pass/RenderNode.zig").BarrierMask;
 const TextureFill = @import("../render/types/pass/TextureUse.zig").TextureFill;
@@ -69,7 +69,7 @@ pub const RenderCompilerSys = struct {
 
                 .compositeIR => |*compositeIR| try fillCompositePassHardwareIdCmds(self, assigner, registry, compositeIR),
 
-                .passIR => |passIR| try fillPassHardwareIdCmds(self, assigner, registry, passIR, runTime, deltaTime),
+                .passIR => |passIR| try fillPassHardwareIdCmds(self, assigner, renderGraph, registry, passIR, runTime, deltaTime),
 
                 .buildUi => try fillUiPassHardwareIdCmds(self, assigner, registry, uiData, windowData),
 
@@ -130,21 +130,8 @@ pub const RenderCompilerSys = struct {
         try endTimer(self, timerId);
     }
 
-    fn fillCompositePassHardwareIdCmds(self: *RenderCompilerData, assigner: *const RenderAssignerData, _: *const RenderRegistryData, compositeIR: *const CompositeNode) !void {
-        const hardwareTexId = assigner.texAssigns.getByKey(compositeIR.srcTexPassId);
-
-        const composite = CompositeFill{
-            .name = compositeIR.name,
-            .pass = compositeIR.passId,
-            .windowId = compositeIR.windowId,
-            .srcTexId = hardwareTexId,
-            .viewWidth = compositeIR.viewWidth,
-            .viewHeight = compositeIR.viewHeight,
-            .viewOffsetX = compositeIR.viewOffsetX,
-            .viewOffsetY = compositeIR.viewOffsetY,
-            .opacity = compositeIR.opacity,
-            .stretch = compositeIR.stretch,
-        };
+    fn fillCompositePassHardwareIdCmds(self: *RenderCompilerData, assigner: *const RenderAssignerData, _: *const RenderRegistryData, composite: *const CompositeNode) !void {
+        const hardwareTexId = assigner.texAssigns.getByKey(composite.srcTexPassId);
 
         try compositePrint(self, composite.name.get());
         const timerId = try startTimer(self, composite.name.get(), .Composite);
@@ -153,7 +140,7 @@ pub const RenderCompilerSys = struct {
         const swapchainFirstUse = try swapchainBarrier(self, composite.windowId, .ColorAtt, .ColorAttReadWrite, .Attachment);
         try setColorAttSwapchain(self, composite.windowId, swapchainFirstUse);
         try setOutputExtentSwapchain(self, composite.windowId);
-        try texBarrier(self, composite.srcTexId, .Fragment, .SampledRead, .General, false);
+        try texBarrier(self, hardwareTexId, .Fragment, .SampledRead, .ReadOnly, false);
 
         // Shaders
         try setShader(self, sc.compositeFrag.id);
@@ -172,7 +159,7 @@ pub const RenderCompilerSys = struct {
         // const texPassId = try registry.getTexturePassId(drawTex);
         // const texHardwareId = assigner.texAssigns.getByKey(drawTex.texId);
         const stretch: u32 = if (composite.stretch) 1 else 0;
-        try setPushDataTexDesc(self, 0 * @sizeOf(u32), composite.srcTexId, .Sampled);
+        try setPushDataTexDesc(self, 0 * @sizeOf(u32), hardwareTexId, .Sampled);
         try setPushData(self, @sizeOf(u32), 1 * @sizeOf(u32), std.mem.asBytes(&rc.SAMPLER_LINEAR_CLAMP_INDEX));
         try setPushData(self, @sizeOf(u32), 2 * @sizeOf(u32), std.mem.asBytes(&stretch));
         try setPushData(self, @sizeOf(u32), 3 * @sizeOf(u32), std.mem.asBytes(&composite.opacity));
@@ -236,8 +223,8 @@ pub const RenderCompilerSys = struct {
 
             for (uiDrawList) |uiDraw| {
                 const texPassId = try registry.getTexturePassId(uiDraw.drawTex.get());
-                const drawTex = assigner.texAssigns.getByKey(texPassId);
-                try texBarrier(self, drawTex, .Fragment, .SampledRead, .General, false);
+                const drawTexId = assigner.texAssigns.getByKey(texPassId);
+                try texBarrier(self, drawTexId, .Fragment, .SampledRead, .ReadOnly, false);
             }
 
             // Shaders
@@ -267,14 +254,14 @@ pub const RenderCompilerSys = struct {
 
             try setViewportFromOutput(self);
 
-            try setVertexBuf(self, .{ .bufId = imguiVB, .binding = 0, .stride = 20, .inputRate = vk.VK_VERTEX_INPUT_RATE_VERTEX });
+            try setVertexBuf(self, .{ .buf = imguiVB, .binding = 0, .stride = 20, .inputRate = vk.VK_VERTEX_INPUT_RATE_VERTEX });
 
             try setVertexAttrib(self, .{ .location = 0, .binding = 0, .format = vk.VK_FORMAT_R32G32_SFLOAT, .offset = 0 });
             try setVertexAttrib(self, .{ .location = 1, .binding = 0, .format = vk.VK_FORMAT_R32G32_SFLOAT, .offset = 8 });
             try setVertexAttrib(self, .{ .location = 2, .binding = 0, .format = vk.VK_FORMAT_R8G8B8A8_UNORM, .offset = 16 });
             try bindVertexInput(self);
 
-            try setIndexBuf(self, .{ .bufId = imguiIB, .indexType = vk.VK_INDEX_TYPE_UINT16 });
+            try setIndexBuf(self, .{ .buf = imguiIB, .indexType = vk.VK_INDEX_TYPE_UINT16 });
             try bindIndexInput(self);
 
             const window = windowData.windows.getConstPtrByKey(uiNode.windowId.val());
@@ -301,8 +288,8 @@ pub const RenderCompilerSys = struct {
                 try setPushData(self, @sizeOf(u32), 3 * @sizeOf(u32), std.mem.asBytes(&translateY));
 
                 const texPassId = try registry.getTexturePassId(uiDraw.drawTex.get());
-                const drawTex = assigner.texAssigns.getByKey(texPassId);
-                try setPushDataTexDesc(self, (4 * @sizeOf(u32)), drawTex, .Sampled);
+                const drawTexId = assigner.texAssigns.getByKey(texPassId);
+                try setPushDataTexDesc(self, (4 * @sizeOf(u32)), drawTexId, .Sampled);
 
                 try bindPushData(self);
                 try drawVertexIndexed(self, .{ .indexCount = uiDraw.elemCount, .instanceCount = 1, .firstIndex = uiDraw.idxOffset, .vertexOffset = uiDraw.vtxOffset, .firstInstance = 0 });
@@ -318,6 +305,7 @@ pub const RenderCompilerSys = struct {
     fn fillPassHardwareIdCmds(
         self: *RenderCompilerData,
         assigner: *const RenderAssignerData,
+        renderGraph: *const RenderGraphData,
         registry: *const RenderRegistryData,
         passId: PassId,
         runTime: f32,
@@ -325,14 +313,13 @@ pub const RenderCompilerSys = struct {
     ) !void {
         const passName = try registry.getPassName(passId);
         const pass = try registry.getPass(passName);
-        const mainOutputTexId = pass.outputTex;
-        const mainOutputTexHardwareId = if (mainOutputTexId) |outputId| assigner.texAssigns.getByKey(outputId) else null;
+        const mainOutputTexId = if (pass.outputTex) |outputId| assigner.texAssigns.getByKey(outputId) else null;
 
         const timerId = try startTimer(self, passName, .Pass);
 
         try startStats(self, passName);
 
-        try setOutputExtent(self, mainOutputTexHardwareId);
+        try setOutputExtent(self, mainOutputTexId);
 
         var pushOffset: u32 = 0;
 
@@ -351,82 +338,66 @@ pub const RenderCompilerSys = struct {
                     try setShader(self, shaderInf.id);
                 },
                 .bufSlot => |bufSlot| {
-                    const bufHardwareId = assigner.bufAssigns.getByKey(bufSlot.bufLink.in);
-                    try bufBarrier(self, bufHardwareId, bufSlot.stage, bufSlot.access);
+                    const bufId = assigner.bufAssigns.getByKey(bufSlot.buf.in);
+                    try bufBarrier(self, bufId, bufSlot.stage, bufSlot.access);
 
-                    if (bufSlot.shaderSlot) |slot| try setPushDataBufDesc(self, pushOffset + (slot * @sizeOf(u32)), bufHardwareId);
+                    if (bufSlot.shaderSlot) |slot| try setPushDataBufDesc(self, pushOffset + (slot * @sizeOf(u32)), bufId);
                 },
                 .texSlot => |texSlot| {
-                    const texHardwareId = assigner.texAssigns.getByKey(texSlot.texLink.in);
-                    try texBarrier(self, texHardwareId, texSlot.stage, texSlot.access, texSlot.layout, false);
+                    const texId = assigner.texAssigns.getByKey(texSlot.tex.in);
+                    try texBarrier(self, texId, texSlot.stage, texSlot.access, texSlot.layout, false);
 
-                    if (texSlot.shaderSlot) |slot| try setPushDataTexDesc(self, pushOffset + (slot * @sizeOf(u32)), texHardwareId, texSlot.descUse);
+                    if (texSlot.shaderSlot) |slot| try setPushDataTexDesc(self, pushOffset + (slot * @sizeOf(u32)), texId, texSlot.descUse);
                 },
 
                 .colorAtt => |attSlot| {
-                    const texPassId = attSlot.texLink.in;
-                    const texHardwareId = assigner.texAssigns.getByKey(texPassId);
+                    const texPassId = attSlot.tex.in;
+                    const texId = assigner.texAssigns.getByKey(texPassId);
 
                     if (attSlot.clear) |clear| {
                         // Manually Set Clear
-                        switch (clear) {
-                            .color => |color| {
-                                try texBarrier(self, texHardwareId, attSlot.stage, attSlot.access, attSlot.layout, false);
-                                try setColorAtt(self, texHardwareId, color);
-                            },
-                            .depth => return error.ColorAttNeedsColorClear,
-                        }
+                        try texBarrier(self, texId, attSlot.stage, attSlot.access, attSlot.layout, true);
+                        try setColorAtt(self, texId, clear);
                     } else {
-                        try texBarrier(self, texHardwareId, attSlot.stage, attSlot.access, attSlot.layout, false);
-                        try setColorAtt(self, texHardwareId, null);
+                        // Graph Clear through Attachment
+                        if (renderGraph.share.texAttClears.isKeyUsed(texPassId) and renderGraph.share.texAttClears.getByKey(texPassId) == passId) {
+                            try texBarrier(self, texId, attSlot.stage, attSlot.access, attSlot.layout, true);
+                            try setColorAtt(self, texId, ClearColor{ .R = 0, .G = 0, .B = 0, .A = 0 });
+                        } else {
+                            try texBarrier(self, texId, attSlot.stage, attSlot.access, attSlot.layout, false);
+                            try setColorAtt(self, texId, null);
+                        }
                     }
                 },
-                .depthAtt => |depthSlot| {
-                    const texPassId = depthSlot.texLink.in;
-                    const texHardwareId = assigner.texAssigns.getByKey(texPassId);
+                .depthStencilAtt => |attSlot| {
+                    const texPassId = attSlot.tex.in;
+                    const texId = assigner.texAssigns.getByKey(texPassId);
 
-                    if (depthSlot.clear) |clear| {
+                    if (attSlot.clear) |clear| {
                         // Manually Set Clear
-                        switch (clear) {
-                            .depth => |depth| {
-                                try texBarrier(self, texHardwareId, depthSlot.stage, depthSlot.access, depthSlot.layout, false);
-                                try setDepthAtt(self, texHardwareId, depth);
-                            },
-                            .color => return error.DepthAttNeedsDepthClear,
-                        }
+                        try texBarrier(self, texId, attSlot.stage, attSlot.access, attSlot.layout, true);
+                        try setDepthStencilAtt(self, texId, clear);
                     } else {
-                        try texBarrier(self, texHardwareId, depthSlot.stage, depthSlot.access, depthSlot.layout, false);
-                        try setDepthAtt(self, texHardwareId, null);
-                    }
-                },
-                .stencilAtt => |stencilSlot| {
-                    const texPassId = stencilSlot.texLink.in;
-                    const texHardwareId = assigner.texAssigns.getByKey(texPassId);
-
-                    if (stencilSlot.clear) |clear| {
-                        // Manually Set Clear
-                        switch (clear) {
-                            .depth => |depth| {
-                                try texBarrier(self, texHardwareId, stencilSlot.stage, stencilSlot.access, stencilSlot.layout, false);
-                                try setStencilAtt(self, texHardwareId, depth);
-                            },
-                            .color => return error.StencilAttNeedsDepthClear,
+                        // Graph Clear through Attachment
+                        if (renderGraph.share.texAttClears.isKeyUsed(texPassId) and renderGraph.share.texAttClears.getByKey(texPassId) == passId) {
+                            try texBarrier(self, texId, attSlot.stage, attSlot.access, attSlot.layout, true);
+                            try setDepthStencilAtt(self, texId, .{ .depth = 0, .stencil = 0 });
+                        } else {
+                            try texBarrier(self, texId, attSlot.stage, attSlot.access, attSlot.layout, false);
+                            try setDepthStencilAtt(self, texId, null);
                         }
-                    } else {
-                        try texBarrier(self, texHardwareId, stencilSlot.stage, stencilSlot.access, stencilSlot.layout, false);
-                        try setStencilAtt(self, texHardwareId, null);
                     }
                 },
 
                 .vertexBuffer => |vertBufSlot| {
-                    const bufHardwareId = assigner.bufAssigns.getByKey(vertBufSlot.bufPassId);
-                    try bufBarrier(self, bufHardwareId, .VertexInput, .VertexAttributeRead);
-                    try setVertexBuf(self, .{ .bufId = bufHardwareId, .binding = vertBufSlot.binding, .stride = vertBufSlot.stride, .inputRate = vertBufSlot.inputRate });
+                    const bufHardwareId = assigner.bufAssigns.getByKey(vertBufSlot.buf.in);
+                    try bufBarrier(self, bufHardwareId, vertBufSlot.stage, vertBufSlot.access);
+                    try setVertexBuf(self, .{ .buf = bufHardwareId, .binding = vertBufSlot.binding, .stride = vertBufSlot.stride, .inputRate = vertBufSlot.inputRate });
                 },
                 .indexBuffer => |indexBufSlot| {
-                    const bufHardwareId = assigner.bufAssigns.getByKey(indexBufSlot.bufPassId);
-                    try bufBarrier(self, bufHardwareId, .VertexInput, .IndexRead);
-                    try setIndexBuf(self, .{ .bufId = bufHardwareId, .indexType = indexBufSlot.indexType });
+                    const bufHardwareId = assigner.bufAssigns.getByKey(indexBufSlot.buf.in);
+                    try bufBarrier(self, bufHardwareId, indexBufSlot.stage, indexBufSlot.access);
+                    try setIndexBuf(self, .{ .buf = bufHardwareId, .indexType = indexBufSlot.indexType });
                 },
                 .vertexAttribute => |vertAttrib| {
                     try setVertexAttrib(self, vertAttrib);
@@ -444,7 +415,7 @@ pub const RenderCompilerSys = struct {
         switch (pass.execution) {
             .compute => |comp| {
                 if (comp.outputTexDispatch == true) {
-                    if (mainOutputTexHardwareId) |outputTexId| {
+                    if (mainOutputTexId) |outputTexId| {
                         try dispatchOutputTex(self, comp.groupX, comp.groupY, comp.groupZ, outputTexId);
                     } else return error.outputTexDispatchHasNoMainOutput;
                 } else try dispatch(self, comp.groupX, comp.groupY, comp.groupZ);
@@ -533,89 +504,110 @@ pub const RenderCompilerSys = struct {
         try self.renderNodes.append(.recordTransfers);
     }
 
+    fn transitionSync(state: *BarrierState, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, layoutChanged: bool) ?BarrierMask {
+        const dstStage: u64 = @intFromEnum(newStage);
+        const dstAccess: u64 = @intFromEnum(newAccess);
+        const isRead = newAccess.isReadOnly();
+
+        // 1. Pure Read (no layout change) -> can share with other readers
+        if (isRead and !layoutChanged) {
+            const alreadyVisible = rc.USE_RESOURCE_BARRIER_READ_TRACK and
+                (state.readStages & dstStage) == dstStage and
+                (state.readAccess & dstAccess) == dstAccess;
+
+            if (alreadyVisible) return null;
+
+            const mask: ?BarrierMask = if (state.writeStage != 0) .{
+                .srcStage = state.writeStage,
+                .srcAccess = state.writeAccess,
+                .dstStage = dstStage,
+                .dstAccess = dstAccess,
+            } else null;
+
+            state.readStages |= dstStage;
+            state.readAccess |= dstAccess;
+            return mask;
+        }
+        // 2. Write OR Layout Transition (a layout transition is a hidden write)
+        const mask: ?BarrierMask = if (state.readStages != 0) .{
+            // WAR: wait on readers; only need dstAccess if layout changed or op also reads (ReadWrite)
+            .srcStage = state.readStages,
+            .srcAccess = 0,
+            .dstStage = dstStage,
+            .dstAccess = dstAccess,
+        } else if (state.writeStage != 0) .{
+            // WAW (or RAW + layout transition): flush previous write
+            .srcStage = state.writeStage,
+            .srcAccess = state.writeAccess,
+            .dstStage = dstStage,
+            .dstAccess = dstAccess,
+        } else if (layoutChanged) .{
+            // Fresh image needing initial Undefined -> layout transition
+            .srcStage = 0,
+            .srcAccess = 0,
+            .dstStage = dstStage,
+            .dstAccess = dstAccess,
+        } else null; // Fresh buffer / same-layout image: nothing to wait for
+        state.* = if (isRead) .{
+            // Layout transition for a read: later readers in other stages chain after dstStage
+            .writeStage = dstStage,
+            .writeAccess = 0,
+            .readStages = dstStage,
+            .readAccess = dstAccess,
+        } else .{
+            // Write: becomes the new last writer, clears all readers
+            .writeStage = dstStage,
+            .writeAccess = newAccess.writeOnlyBits(),
+            .readStages = 0,
+            .readAccess = 0,
+        };
+        return mask;
+    }
+
     fn bufBarrier(self: *RenderCompilerData, bufId: BufId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess) !void {
         const state = self.bufStates.getPtrByKey(bufId);
-        const dstStage: u64 = @intFromEnum(newStage);
-        const dstAccess: u64 = @intFromEnum(newAccess);
-        const isRead = newAccess.isReadOnly();
+        const mask = transitionSync(state, newStage, newAccess, false) orelse return;
 
-        const alreadyLetIn = isRead and state.readStages & dstStage == dstStage and state.readAccess & dstAccess == dstAccess;
-
-        if (alreadyLetIn == false) {
-            const joinsReaders = isRead and rc.USE_RESOURCE_BARRIER_READ_TRACK;
-            var mask: BarrierMask = .{};
-
-            if (joinsReaders) {
-                state.readStages |= dstStage;
-                state.readAccess |= dstAccess;
-                mask = BarrierMask{ .srcStage = state.writeStage, .srcAccess = state.writeAccess, .dstStage = state.readStages, .dstAccess = state.readAccess };
-            } else {
-                mask = BarrierMask{ .srcStage = state.writeStage | state.readStages, .srcAccess = state.writeAccess | state.readAccess, .dstStage = dstStage, .dstAccess = dstAccess };
-                state.* = BarrierState{ .writeStage = dstStage, .writeAccess = dstAccess, .readStages = if (isRead) dstStage else 0, .readAccess = if (isRead) dstAccess else 0 };
-            }
-
-            if (rc.USE_MEM_BARRIERS_ON_BUFFERS) {
-                self.mask.merge(mask);
-                self.memBarrierUse = true;
-            } else {
-                try self.renderNodes.append(.{ .bufBarrier = .{ .bufId = bufId, .mask = mask } });
-            }
-        }
-    }
-
-    fn texBarrier(self: *RenderCompilerData, texId: TexId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, newLayout: vhE.ImageLayout, ignoreOld: bool) !void {
-        const state = self.texStates.getPtrByKey(texId);
-
-        const dstStage: u64 = @intFromEnum(newStage);
-        const dstAccess: u64 = @intFromEnum(newAccess);
-        const isRead = newAccess.isReadOnly();
-        const oldLayout: vhE.ImageLayout = if (ignoreOld) .Undefined else state.layout;
-
-        const alreadyLetIn = isRead and oldLayout == newLayout and state.readStages & dstStage == dstStage and state.readAccess & dstAccess == dstAccess;
-
-        if (alreadyLetIn == false) {
-            const joinsReaders = isRead and oldLayout == newLayout and rc.USE_RESOURCE_BARRIER_READ_TRACK;
-            var mask: BarrierMask = .{};
-
-            if (joinsReaders) {
-                state.readStages |= dstStage;
-                state.readAccess |= dstAccess;
-                mask = BarrierMask{ .srcStage = state.writeStage, .srcAccess = state.writeAccess, .dstStage = state.readStages, .dstAccess = state.readAccess };
-            } else {
-                mask = BarrierMask{ .srcStage = state.writeStage | state.readStages, .srcAccess = state.writeAccess | state.readAccess, .dstStage = dstStage, .dstAccess = dstAccess };
-                state.* = TextureState{ .writeStage = dstStage, .writeAccess = dstAccess, .readStages = if (isRead) dstStage else 0, .readAccess = if (isRead) dstAccess else 0, .layout = newLayout };
-            }
-
-            if (rc.USE_MEM_BARRIER_ON_IMAGES and oldLayout == newLayout) {
-                self.mask.merge(mask);
-                self.memBarrierUse = true;
-            } else {
-                try self.renderNodes.append(.{ .texBarrier = .{ .texId = texId, .mask = mask, .oldLayout = oldLayout, .newLayout = newLayout } });
-            }
-        }
-    }
-
-    fn swapchainBarrier(self: *RenderCompilerData, windowId: WindowId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, newLayout: vhE.ImageLayout) !bool {
-        const dstStage: u64 = @intFromEnum(newStage);
-        const dstAccess: u64 = @intFromEnum(newAccess);
-
-        const firstUse = self.swapchainStates.isKeyUsed(windowId) == false;
-        if (firstUse) self.swapchainStates.insert(windowId, TextureState{ .writeStage = @intFromEnum(vhE.PipeStage.ColorAtt) });
-
-        const state = self.swapchainStates.getPtrByKey(windowId);
-        const mask = BarrierMask{ .srcStage = state.writeStage, .srcAccess = state.writeAccess, .dstStage = dstStage, .dstAccess = dstAccess };
-
-        if (rc.USE_MEM_BARRIER_ON_IMAGES and state.layout == newLayout) {
+        if (rc.USE_MEM_BARRIERS_ON_BUFFERS) {
             self.mask.merge(mask);
             self.memBarrierUse = true;
         } else {
-            try self.renderNodes.append(.{ .swapchainBarrier = .{ .windowId = windowId, .mask = mask, .oldLayout = state.layout, .newLayout = newLayout } });
+            try self.renderNodes.append(.{ .bufBarrier = .{ .bufId = bufId, .mask = mask } });
         }
+    }
+    fn texBarrier(self: *RenderCompilerData, texId: TexId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, newLayout: vhE.ImageLayout, ignoreOld: bool) !void {
+        const state = self.texStates.getPtrByKey(texId);
+        const oldLayout: vhE.ImageLayout = if (ignoreOld and state.layout != newLayout) .Undefined else state.layout;
 
-        state.writeStage = dstStage;
-        state.writeAccess = dstAccess;
+        const layoutChanged = (oldLayout != newLayout);
         state.layout = newLayout;
 
+        const mask = transitionSync(&state.sync, newStage, newAccess, layoutChanged) orelse return;
+
+        if (rc.USE_MEM_BARRIER_ON_IMAGES and !layoutChanged) {
+            self.mask.merge(mask);
+            self.memBarrierUse = true;
+        } else {
+            try self.renderNodes.append(.{ .texBarrier = .{ .texId = texId, .mask = mask, .oldLayout = oldLayout, .newLayout = newLayout } });
+        }
+    }
+    fn swapchainBarrier(self: *RenderCompilerData, windowId: WindowId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, newLayout: vhE.ImageLayout) !bool {
+        const firstUse = !self.swapchainStates.isKeyUsed(windowId);
+        if (firstUse) self.swapchainStates.insert(windowId, .{ .sync = .{ .writeStage = @intFromEnum(vhE.PipeStage.ColorAtt) } });
+
+        const state = self.swapchainStates.getPtrByKey(windowId);
+        const oldLayout = state.layout;
+        const layoutChanged = (oldLayout != newLayout);
+        state.layout = newLayout;
+
+        if (transitionSync(&state.sync, newStage, newAccess, layoutChanged)) |mask| {
+            if (rc.USE_MEM_BARRIER_ON_IMAGES and !layoutChanged) {
+                self.mask.merge(mask);
+                self.memBarrierUse = true;
+            } else {
+                try self.renderNodes.append(.{ .swapchainBarrier = .{ .windowId = windowId, .mask = mask, .oldLayout = oldLayout, .newLayout = newLayout } });
+            }
+        }
         return firstUse;
     }
 
@@ -752,28 +744,24 @@ pub const RenderCompilerSys = struct {
         try self.tempNodes.append(.{ .setColorAtt = .{ .texId = texId, .clear = clear } });
     }
 
-    fn setDepthAtt(self: *RenderCompilerData, texId: TexId, clear: ?ClearDepth) !void {
-        try self.tempNodes.append(.{ .setDepthAtt = .{ .texId = texId, .clear = clear } });
+    fn setDepthStencilAtt(self: *RenderCompilerData, texId: TexId, clear: ?ClearDepthStencil) !void {
+        try self.tempNodes.append(.{ .setDepthStencilAtt = .{ .texId = texId, .clear = clear } });
     }
 
-    fn setStencilAtt(self: *RenderCompilerData, texId: TexId, clear: ?ClearDepth) !void {
-        try self.tempNodes.append(.{ .setStencilAtt = .{ .texId = texId, .clear = clear } });
-    }
-
-    fn setIndexBuf(self: *RenderCompilerData, indexBufferUse: IndexBufferUse) !void {
-        try self.tempNodes.append(.{ .setIndexBuf = indexBufferUse });
+    fn setIndexBuf(self: *RenderCompilerData, indexBufUse: IndexBufUse) !void {
+        try self.tempNodes.append(.{ .setIndexBuf = indexBufUse });
     }
 
     fn bindIndexInput(self: *RenderCompilerData) !void {
         try self.tempNodes.append(.bindIndexInput);
     }
 
-    fn setVertexBuf(self: *RenderCompilerData, vertexBufferUse: VertexBufferUse) !void {
-        try self.tempNodes.append(.{ .setVertexBuf = vertexBufferUse });
+    fn setVertexBuf(self: *RenderCompilerData, vertexBufUse: VertexBufUse) !void {
+        try self.tempNodes.append(.{ .setVertexBuf = vertexBufUse });
     }
 
-    fn setVertexAttrib(self: *RenderCompilerData, vertexAttribute: VertexAttribute) !void {
-        try self.tempNodes.append(.{ .setVertexAttrib = vertexAttribute });
+    fn setVertexAttrib(self: *RenderCompilerData, vertexAttrib: VertexAttribute) !void {
+        try self.tempNodes.append(.{ .setVertexAttrib = vertexAttrib });
     }
 
     fn bindVertexInput(self: *RenderCompilerData) !void {

@@ -1,8 +1,8 @@
 const SimpleTexture = @import("../types/res/Texture.zig").SimpleTexture;
 const SimpleBuffer = @import("../types/res/Buffer.zig").SimpleBuffer;
 const Texture = @import("../types/res/Texture.zig").Texture;
-const TexInf = @import("../types/res/Texture.zig").TexInf;
-const BufInf = @import("../types/res/Buffer.zig").BufInf;
+const TexDesc = @import("../types/res/Texture.zig").TexDesc;
+const BufDesc = @import("../types/res/Buffer.zig").BufDesc;
 const Buffer = @import("../types/res/Buffer.zig").Buffer;
 const rc = @import("../../.configs/renderConfig.zig");
 const vk = @import("../../.modules/vk.zig").c;
@@ -69,22 +69,22 @@ pub const Vma = struct {
         std.debug.print("(CPU {s} in {s})\n", .{ visible, memory });
     }
 
-    pub fn allocDefinedBuffer(self: *const Vma, bufInf: *const BufInf) !Buffer {
-        const bufByteSize = @as(vk.VkDeviceSize, bufInf.len) * bufInf.elementSize;
+    pub fn allocDefinedBuffer(self: *const Vma, bufDesc: *const BufDesc) !Buffer {
+        const bufByteSize = @as(vk.VkDeviceSize, bufDesc.len) * bufDesc.elementSize;
         if (bufByteSize == 0) return error.BufferByteSizeIsZero;
 
-        const bufUse = vhF.getBufferUsageFlags(bufInf.typ);
-        const memUse = vhF.getMemUsage(bufInf.mem);
-        const allocFlags = vhF.getBufferAllocationFlags(bufInf.mem, bufInf.typ);
+        const bufUse = vhF.getBufferUsageFlags(bufDesc.typ);
+        const memUse = vhF.getMemUsage(bufDesc.mem);
+        const allocFlags = vhF.getBufferAllocationFlags(bufDesc.mem, bufDesc.typ);
 
         const simpleBuf = try self.allocBuffer(bufByteSize, bufUse, memUse, allocFlags);
 
         return Buffer{
-            .typ = bufInf.typ,
-            .update = bufInf.update,
-            .resize = bufInf.resize,
-            .mem = bufInf.mem,
-            .elementSize = bufInf.elementSize,
+            .typ = bufDesc.typ,
+            .update = bufDesc.update,
+            .resize = bufDesc.resize,
+            .mem = bufDesc.mem,
+            .elementSize = bufDesc.elementSize,
 
             .descIndex = simpleBuf.descIndex,
             .handle = simpleBuf.handle,
@@ -130,23 +130,23 @@ pub const Vma = struct {
         };
     }
 
-    pub fn allocDefinedTexture(self: *Vma, texInf: *const TexInf) !Texture {
-        const memUsage = vhF.getMemUsage(texInf.mem);
-        const texUse = texInf.texUse.getImageUse();
-        const format = texInf.typ.getFormat();
-        const aspectFlags = texInf.typ.getImageAspectFlags();
+    pub fn allocDefinedTexture(self: *Vma, texDesc: *const TexDesc) !Texture {
+        const memUsage = vhF.getMemUsage(texDesc.mem);
+        const texUse = texDesc.texUse.getImageUse();
+        const format = texDesc.typ.getFormat();
+        const aspectFlags = texDesc.typ.getImageAspectFlags();
         const subRange = vhF.createSubresourceRange(aspectFlags, 0, 1, 0, 1);
-        const extent = vk.VkExtent3D{ .width = texInf.width, .height = texInf.height, .depth = texInf.depth };
+        const extent = vk.VkExtent3D{ .width = texDesc.width, .height = texDesc.height, .depth = texDesc.depth };
 
-        const simpleTex = try self.allocTexture(memUsage, texUse, format, extent, subRange, vk.VK_IMAGE_VIEW_TYPE_2D, texInf.typ);
+        const simpleTex = try self.allocTexture(memUsage, texUse, format, extent, subRange, vk.VK_IMAGE_VIEW_TYPE_2D, texDesc.typ);
 
         return Texture{
-            .typ = texInf.typ,
-            .texUse = texInf.texUse,
-            .descriptors = texInf.descriptors,
-            .update = texInf.update,
-            .resize = texInf.resize,
-            .mem = texInf.mem,
+            .typ = texDesc.typ,
+            .texUse = texDesc.texUse,
+            .descriptors = texDesc.descriptors,
+            .update = texDesc.update,
+            .resize = texDesc.resize,
+            .mem = texDesc.mem,
             .viewType = vk.VK_IMAGE_VIEW_TYPE_2D,
 
             .img = simpleTex.img,

@@ -65,8 +65,8 @@ pub const Renderer = struct {
             // std.debug.print("Renderer Queue Event: {s}\n", .{@tagName(rendererEvent)});
             switch (rendererEvent) {
                 .toggleGpuProfiling => self.renderGraph.toggleGpuProfiling(),
-                .addTexture => |inf| try self.resMan.addTex(inf.texInf, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
-                .addBuffer => |inf| try self.resMan.addBuf(inf.bufInf, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
+                .addTexture => |inf| try self.resMan.addTex(inf.texId, inf.texDesc, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
+                .addBuffer => |inf| try self.resMan.addBuf(inf.bufId, inf.bufDesc, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
                 .updateBuffer => |inf| try self.resMan.updateBuf(inf.bufId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
                 .updateBufferSegment => |inf| try self.resMan.updateBufSegment(inf.bufId, self.scheduler.flightId, inf.data, inf.elementOffset),
                 .updateTexture => |inf| try self.resMan.updateTex(inf.texId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),

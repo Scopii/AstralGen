@@ -7,7 +7,7 @@ pub fn UnionList(comptime EventUnion: type, comptime count: u32) type {
         tags: FixedList(std.meta.Tag(EventUnion), count) = .{},
         starts: FixedList(u32, count) = .{}, // Start Byte of every Event
 
-        pub fn append(self: *@This(), event: EventUnion) !void {
+        pub fn append(self: *@This(), event: EventUnion) !void { // Could be inline
             try self.starts.append(self.data.len);
 
             switch (event) {
@@ -35,6 +35,15 @@ pub fn UnionList(comptime EventUnion: type, comptime count: u32) type {
                     return @unionInit(EventUnion, @tagName(tag), payload);
                 },
             }
+        }
+
+        pub fn appendTag(self: *@This(), comptime tag: std.meta.Tag(EventUnion), payload: @FieldType(EventUnion, @tagName(tag))) !void {
+            try self.starts.append(self.data.len);
+            const PayloadType = @FieldType(EventUnion, @tagName(tag));
+            if (@sizeOf(PayloadType) > 0) {
+                try self.data.appendSlice(std.mem.asBytes(&payload));
+            }
+            try self.tags.append(tag);
         }
 
         pub fn clear(self: *@This()) void {

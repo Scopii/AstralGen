@@ -1,28 +1,20 @@
 const RenderNodeRing = @import("../../renderCompiler/RenderCompilerData.zig").RenderCompilerData.RenderNodeRing;
 const VertexBufferUse = @import("../types/pass/VertexBufferUse.zig").VertexBufferUse;
 const VertexAttribute = @import("../types/pass/VertexAttribute.zig").VertexAttribute;
-const IndexBufferUse = @import("../types/pass/IndexBufferUse.zig").IndexBufferUse;
-const CompositeNode = @import("../types/pass/RenderNode.zig").CompositeNode;
-const ClearValue = @import("../types/pass/AttachmentUse.zig").ClearValue;
+const IndexBufUse = @import("../types/pass/IndexBufferUse.zig").IndexBufUse;
+const ClearColor = @import("../types/pass/AttachmentUse.zig").ClearColor;
 const RenderState = @import("../types/pass/RenderState.zig").RenderState;
 const BarrierMask = @import("../types/pass/RenderNode.zig").BarrierMask;
-const SimpleTexture = @import("../types/res/Texture.zig").SimpleTexture;
 const FixedList = @import("../../.structures/FixedList.zig").FixedList;
-const RenderNode = @import("../types/pass/RenderNode.zig").RenderNode;
-const TextureState = @import("../types/res/Texture.zig").TextureState;
 const Swapchain = @import("../types/base/Swapchain.zig").Swapchain;
 const ShaderId = @import("../../.configs/idConfig.zig").ShaderId;
-const UiNode = @import("../types/pass/RenderNode.zig").UiNode;
 const SwapchainMan = @import("SwapchainMan.zig").SwapchainMan;
 const Texture = @import("../types/res/Texture.zig").Texture;
 const ResourceMan = @import("ResourceMan.zig").ResourceMan;
-const TexId = @import("../../.configs/idConfig.zig").TexId;
-const BufId = @import("../../.configs/idConfig.zig").BufId;
 const Buffer = @import("../types/res/Buffer.zig").Buffer;
 const ShaderManager = @import("ShaderMan.zig").ShaderMan;
 const rc = @import("../../.configs/renderConfig.zig");
 const sc = @import("../../.configs/shaderConfig.zig");
-const FrameData = @import("../../App.zig").FrameData;
 const Cmd = @import("../types/base/Cmd.zig").Cmd;
 const CmdManager = @import("CmdMan.zig").CmdMan;
 const Context = @import("Context.zig").Context;
@@ -48,7 +40,7 @@ pub const CmdState = struct {
     depthAtt: ?vk.VkRenderingAttachmentInfo = null,
     stencilAtt: ?vk.VkRenderingAttachmentInfo = null,
     //
-    indexBuffer: ?IndexBufferUse = null,
+    indexBuffer: ?IndexBufUse = null,
     vertexBuffers: FixedList(VertexBufferUse, 4) = .{},
     vertexAttributes: FixedList(VertexAttribute, 16) = .{},
 };
@@ -362,27 +354,30 @@ pub const CmdRecorder = struct {
                     };
                     const swapchain = swapMan.getTargetByIndex(targetIndex);
                     const targetTex = swapchain.getCurTexture();
-                    const colorAtt = try createAttachment(targetTex.view, targetTex.typ, if (swapchainAtt.firstUse) .{ .color = rc.INITIAL_SWAPCHAIN_COLOR } else null);
+                    const colorAtt = try createColorAtt(targetTex.view, targetTex.typ, if (swapchainAtt.firstUse) rc.INITIAL_SWAPCHAIN_COLOR else null);
 
                     self.state.colorAtts.append(colorAtt) catch return error.CmdStateColorAttsFull;
                 },
                 .setColorAtt => |setColorAtt| {
                     const tex = try resMan.getTex(setColorAtt.texId);
-                    const colorAtt = try createAttachment(tex.view, tex.typ, if (setColorAtt.clear) |clear| .{ .color = clear } else null);
-
+                    const colorAtt = try createColorAtt(tex.view, tex.typ, setColorAtt.clear);
+                    
                     self.state.colorAtts.append(colorAtt) catch return error.CmdStateColorAttsFull;
                 },
-                .setDepthAtt => |depth| {
-                    const tex = try resMan.getTex(depth.texId);
-                    const depthAtt = try createAttachment(tex.view, tex.typ, if (depth.clear) |clear| .{ .depth = clear } else null);
+                .setDepthStencilAtt => |depthStencil| {
+                    const tex = try resMan.getTex(depthStencil.texId);
 
-                    if (self.state.depthAtt == null) self.state.depthAtt = depthAtt else return error.CmdStateDepthAttAlreadySet;
-                },
-                .setStencilAtt => |stencil| {
-                    const tex = try resMan.getTex(stencil.texId);
-                    const stencilAtt = try createAttachment(tex.view, tex.typ, if (stencil.clear) |clear| .{ .depth = clear } else null);
-
-                    if (self.state.stencilAtt == null) self.state.stencilAtt = stencilAtt else return error.CmdStateStencilAttAlreadySet;
+                    switch (tex.typ) {
+                        .Depth32 => {
+                            const depthAtt = try createDepthAtt(tex.view, tex.typ, if (depthStencil.clear) |clear| clear.depth else null);
+                            if (self.state.depthAtt == null) self.state.depthAtt = depthAtt else return error.CmdStateDepthAttAlreadySet;
+                        },
+                        .Stencil8 => {
+                            const stencilAtt = try createStencilAtt(tex.view, tex.typ, if (depthStencil.clear) |clear| clear.stencil else null);
+                            if (self.state.stencilAtt == null) self.state.stencilAtt = stencilAtt else return error.CmdStateStencilAttAlreadySet;
+                        },
+                        .Color16, .Color8, .Swapchain => return error.DepthStencilAttTextureHasWrongFormat,
+                    }
                 },
 
                 .setIndexBuf => |indexBuf| {
@@ -396,7 +391,7 @@ pub const CmdRecorder = struct {
                 },
                 .bindIndexInput => {
                     if (self.state.indexBuffer) |indexBuffer| {
-                        const buffer = try resMan.getBuf(indexBuffer.bufId);
+                        const buffer = try resMan.getBuf(indexBuffer.buf);
                         cmd.bindIndexBuffer(buffer.handle, 0, indexBuffer.indexType);
                     }
                 },
@@ -430,7 +425,7 @@ pub const CmdRecorder = struct {
                         var bufOffsets: [4]vk.VkDeviceSize = .{0} ** 4;
 
                         for (self.state.vertexBuffers.constSlice(), 0..) |vbUse, i| {
-                            bufHandles[i] = (try resMan.getBuf(vbUse.bufId)).handle;
+                            bufHandles[i] = (try resMan.getBuf(vbUse.buf)).handle;
                         }
                         cmd.bindVertexBuffers(0, bufHandles[0..self.state.vertexBuffers.len], bufOffsets[0..self.state.vertexBuffers.len]);
                     }
@@ -482,27 +477,55 @@ pub const CmdRecorder = struct {
     }
 };
 
-fn createAttachment(view: vk.VkImageView, typ: vhE.TexTyp, clear: ?ClearValue) !vk.VkRenderingAttachmentInfo {
-    var clearValue: vk.VkClearValue = undefined;
-
-    if (clear) |clearColor| {
-        switch (clearColor) {
-            .color => |color| switch (typ) {
-                .Color16, .Color8, .Swapchain => clearValue = vk.VkClearValue{ .color = .{ .float32 = .{ color.R, color.G, color.B, color.A } } },
-                else => return error.ColorFormatHasDepthColor,
-            },
-            .depth => |depthStencil| switch (typ) {
-                .Depth32, .Stencil8 => clearValue = vk.VkClearValue{ .depthStencil = .{ .depth = depthStencil.depthStencil.depth, .stencil = depthStencil.depthStencil.stencil } },
-                else => return error.DepthFormatHasDepthColor,
-            },
-        }
+fn createColorAtt(view: vk.VkImageView, typ: vhE.TexTyp, clearColor: ?ClearColor) !vk.VkRenderingAttachmentInfo {
+    switch (typ) {
+        .Depth32, .Stencil8 => return error.ColorAttTextureHasWrongFormat,
+        .Color16, .Color8, .Swapchain => {},
     }
+
+    const clearValue = if (clearColor) |clear| vk.VkClearValue{ .color = .{ .float32 = .{ clear.R, clear.G, clear.B, clear.A } } } else undefined;
 
     return vk.VkRenderingAttachmentInfo{
         .sType = vk.VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
         .imageView = view,
         .imageLayout = vk.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
-        .loadOp = if (clear != null) vk.VK_ATTACHMENT_LOAD_OP_CLEAR else vk.VK_ATTACHMENT_LOAD_OP_LOAD,
+        .loadOp = if (clearColor != null) vk.VK_ATTACHMENT_LOAD_OP_CLEAR else vk.VK_ATTACHMENT_LOAD_OP_LOAD,
+        .storeOp = vk.VK_ATTACHMENT_STORE_OP_STORE,
+        .clearValue = clearValue,
+    };
+}
+
+fn createDepthAtt(view: vk.VkImageView, typ: vhE.TexTyp, depthClear: ?f32) !vk.VkRenderingAttachmentInfo {
+    switch (typ) {
+        .Depth32 => {},
+        .Color16, .Color8, .Swapchain, .Stencil8 => return error.DepthAttTextureHasWrongFormat,
+    }
+
+    const clearValue = if (depthClear) |clear| vk.VkClearValue{ .depthStencil = .{ .depth = clear, .stencil = 0 } } else undefined;
+
+    return vk.VkRenderingAttachmentInfo{
+        .sType = vk.VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = view,
+        .imageLayout = vk.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+        .loadOp = if (depthClear != null) vk.VK_ATTACHMENT_LOAD_OP_CLEAR else vk.VK_ATTACHMENT_LOAD_OP_LOAD,
+        .storeOp = vk.VK_ATTACHMENT_STORE_OP_STORE,
+        .clearValue = clearValue,
+    };
+}
+
+fn createStencilAtt(view: vk.VkImageView, typ: vhE.TexTyp, stencilClear: ?u32) !vk.VkRenderingAttachmentInfo {
+    switch (typ) {
+        .Stencil8 => {},
+        .Color16, .Color8, .Swapchain, .Depth32 => return error.StencilAttTextureHasWrongFormat,
+    }
+
+    const clearValue = if (stencilClear) |clear| vk.VkClearValue{ .depthStencil = .{ .depth = 0, .stencil = clear } } else undefined;
+
+    return vk.VkRenderingAttachmentInfo{
+        .sType = vk.VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = view,
+        .imageLayout = vk.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+        .loadOp = if (stencilClear != null) vk.VK_ATTACHMENT_LOAD_OP_CLEAR else vk.VK_ATTACHMENT_LOAD_OP_LOAD,
         .storeOp = vk.VK_ATTACHMENT_STORE_OP_STORE,
         .clearValue = clearValue,
     };

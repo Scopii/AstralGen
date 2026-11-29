@@ -79,6 +79,22 @@ pub const TexUsage = packed struct {
     transferSrc: bool = false, // Always?
     transferDst: bool = true, // Always?
 
+    pub fn getDescriptorUsage(self: TexUsage) TexDescriptorUsage {
+        if (self.sampled and self.storage) return .StorageSampled;
+        if (self.storage) return .StorageOnly;
+        if (self.sampled) return .SampledOnly;
+        return .None;
+    }
+
+    pub fn merge(self: *TexUsage, mask: TexUsage) void {
+        self.colorAtt |= mask.colorAtt;
+        self.depthAtt |= mask.depthAtt;
+        self.storage |= mask.storage;
+        self.sampled |= mask.sampled;
+        self.transferSrc |= mask.transferSrc;
+        self.transferDst |= mask.transferDst;
+    }
+
     pub fn getImageUse(self: *const TexUsage) vk.VkImageUsageFlags {
         var flags: vk.VkImageUsageFlags = 0;
         if (self.colorAtt) flags |= vk.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -149,7 +165,7 @@ pub const PipeAccess = enum(vk.VkAccessFlagBits2) {
 
     StorageRead = vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT,
     StorageWrite = vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
-    storageReadWrite = vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT | vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+    StorageReadWrite = vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT | vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
 
     UniformRead = vk.VK_ACCESS_2_UNIFORM_READ_BIT,
 
@@ -195,6 +211,32 @@ pub const PipeAccess = enum(vk.VkAccessFlagBits2) {
             => true,
             else => false,
         };
+    }
+
+    pub fn isWrite(self: PipeAccess) bool {
+        return !isReadOnly(self);
+    }
+
+    // pub fn isWriteOnly(self: PipeAccess) bool {
+    //     return switch (self) {
+    //         .StorageWrite,
+    //         .ColorAttWrite,
+    //         .DepthStencilWrite,
+    //         .TransferWrite,
+    //         .MemoryWrite,
+    //         => true,
+    //         else => false,
+    //     };
+    // }
+
+    pub fn writeOnlyBits(self: PipeAccess) u64 {
+        const writeMask: u64 =
+            vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
+            vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
+            vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+            vk.VK_ACCESS_2_TRANSFER_WRITE_BIT |
+            vk.VK_ACCESS_2_MEMORY_WRITE_BIT;
+        return @intFromEnum(self) & writeMask;
     }
 };
 

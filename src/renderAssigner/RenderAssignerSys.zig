@@ -12,15 +12,12 @@ const ManualBuf = @import("../renderGraph/components.zig").ManualBuf;
 const ManualTex = @import("../renderGraph/components.zig").ManualTex;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
-const TexInf = @import("../render/types/res/Texture.zig").TexInf;
-const BufInf = @import("../render/types/res/Buffer.zig").BufInf;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const InputData = @import("../input/InputData.zig").InputData;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
 const rc = @import("../.configs/renderConfig.zig");
-const UiData = @import("../ui/UiData.zig").UiData;
 const vhE = @import("../render/help/Enums.zig");
 const vk = @import("../.modules/vk.zig").c;
 const std = @import("std");
@@ -32,7 +29,7 @@ pub const RenderAssignerSys = struct {
         registry: *const RenderRegistryData,
         assignerQueue: *RenderAssignerQueue,
         rendererQueue: *RendererQueue,
-        memoryMan: *MemoryManager,
+        _: *MemoryManager,
         inputData: *const InputData,
     ) !void {
         // Mark SubResource Updates
@@ -46,15 +43,13 @@ pub const RenderAssignerSys = struct {
 
         try destroyManual(self, rendererQueue);
 
-        try processQueue(self, registry, assignerQueue, rendererQueue, memoryMan);
-
-        try processUpdateQueue(self, registry, assignerQueue, rendererQueue, memoryMan);
+        try processQueue(self, registry, assignerQueue);
 
         try assignManuel(self, registry, rendererQueue);
 
         try sendUpdates(self, rendererQueue);
 
-        try assignTransients(self, renderGraph, registry, rendererQueue, memoryMan);
+        try assignTransients(self, renderGraph, registry, rendererQueue);
 
         assignerQueue.clear();
 
@@ -62,10 +57,10 @@ pub const RenderAssignerSys = struct {
         if (inputData.renderAssignerDebug) {
             std.debug.print("ResourceAssigner (Assigned Frame: {})\n", .{self.assignedFrames});
             for (self.usedTransientBufs.constSlice(), 0..) |buf, i| {
-                std.debug.print(" - Transient Buf {} -> Buf (BufId {}) (last used Frame {})\n", .{ i, buf.hardwareBuf.val(), buf.lastUsedFrame });
+                std.debug.print(" - Transient Buf {} -> Buf (BufId {}) (last used Frame {})\n", .{ i, buf.bufId.val(), buf.lastUsedFrame });
             }
             for (self.usedTransientTexes.constSlice(), 0..) |tex, i| {
-                std.debug.print(" - Transient Tex {} -> Tex (TexId {}) (last used Frame {})\n", .{ i, tex.hardwareTex.val(), tex.lastUsedFrame });
+                std.debug.print(" - Transient Tex {} -> Tex (TexId {}) (last used Frame {})\n", .{ i, tex.texId.val(), tex.lastUsedFrame });
             }
             std.debug.print("\n", .{});
             // Buffers
@@ -112,7 +107,7 @@ pub const RenderAssignerSys = struct {
 
             var manualBufMem: u64 = 0;
             for (self.manualSubBufs.getConstItems()) |buf| {
-                const memGuess = buf.bufInf.guessNativeMemoryCost();
+                const memGuess = buf.bufDesc.guessNativeMemoryCost();
                 manualBufMem += memGuess;
                 std.debug.print(" Used Manual Buf ({} Bytes)\n", .{memGuess});
             }
@@ -120,7 +115,7 @@ pub const RenderAssignerSys = struct {
 
             var manualTexMem: u64 = 0;
             for (self.manualSubTexes.getConstItems()) |tex| {
-                const memGuess = tex.texInf.guessNativeMemoryCost();
+                const memGuess = tex.texDesc.guessNativeMemoryCost();
                 manualTexMem += memGuess;
                 std.debug.print(" Used Manual Tex ({} Bytes)\n", .{memGuess});
             }
@@ -238,14 +233,9 @@ pub const RenderAssignerSys = struct {
         }
     }
 
-    pub fn assignTransients(
-        self: *RenderAssignerData,
-        renderGraph: *const RenderGraphData,
-        registry: *const RenderRegistryData,
-        rendererQueue: *RendererQueue,
-        memoryMan: *MemoryManager,
-    ) !void {
+    pub fn assignTransients(self: *RenderAssignerData, renderGraph: *const RenderGraphData, registry: *const RenderRegistryData, rendererQueue: *RendererQueue) !void {
         const share = &renderGraph.share;
+        const lifetime = &renderGraph.lifetime;
 
         self.unusedTransientBufs.appendSliceAssumeCapacity(self.usedTransientBufs.constSlice());
         self.unusedTransientTexes.appendSliceAssumeCapacity(self.usedTransientTexes.constSlice());
@@ -254,7 +244,7 @@ pub const RenderAssignerSys = struct {
         self.usedTransientTexes.clear();
 
         // Transient Buffer Pooling
-        for (share.sharedBuffers.constSlice()) |sharedBufLifetime| {
+        for (share.sharedBuffers.getConstItems()) |sharedBufLifetime| {
             const bufDesc = sharedBufLifetime.bufDesc;
             var candidateIndex: ?u16 = null;
 
@@ -276,8 +266,8 @@ pub const RenderAssignerSys = struct {
                     return error.CouldNotAppend;
                 };
             } else {
-                const candidate = TransientBuffer{ .bufDesc = bufDesc, .hardwareBuf = try getFreeBufId(self), .lastUsedFrame = self.assignedFrames };
-                try createTransientBuffer(self, bufDesc, candidate.hardwareBuf, rendererQueue, memoryMan);
+                const candidate = TransientBuffer{ .bufDesc = bufDesc, .bufId = try getFreeBufId(self), .lastUsedFrame = self.assignedFrames };
+                try createTransientBuffer(self, bufDesc, candidate.bufId, rendererQueue);
                 self.usedTransientBufs.append(candidate) catch {
                     std.debug.print("ERROR: 6.ResourceAssigner: Could not Append to usedTransientBufs\n", .{});
                     return error.CouldNotAppend;
@@ -286,7 +276,7 @@ pub const RenderAssignerSys = struct {
         }
 
         // Transient Texture Pooling
-        for (share.sharedTextures.constSlice()) |sharedTexLifetime| {
+        for (share.sharedTextures.getConstItems()) |sharedTexLifetime| {
             const texDesc = sharedTexLifetime.texDesc;
 
             var exactMatch: ?u16 = null;
@@ -317,8 +307,8 @@ pub const RenderAssignerSys = struct {
                     return error.CouldNotAppend;
                 };
             } else {
-                const candidate = TransientTexture{ .texDesc = texDesc, .hardwareTex = try getFreeTexId(self), .lastUsedFrame = self.assignedFrames };
-                try createTransientTexture(self, texDesc, candidate.hardwareTex, rendererQueue, memoryMan);
+                const candidate = TransientTexture{ .texDesc = texDesc, .texId = try getFreeTexId(self), .lastUsedFrame = self.assignedFrames };
+                try createTransientTexture(self, texDesc, candidate.texId, rendererQueue);
                 self.usedTransientTexes.append(candidate) catch {
                     std.debug.print("ERROR: 6.ResourceAssigner: Could not Append to usedTransientTexes\n", .{});
                     return error.CouldNotAppend;
@@ -327,30 +317,34 @@ pub const RenderAssignerSys = struct {
         }
 
         // Buffer Assignments
-        for (share.bufShareIndices.getConstItems(), 0..) |sharedIndex, index| {
-            const bufPassId = share.bufShareIndices.getKeyByIndex(@intCast(index));
+        for (lifetime.bufLifetimeMap.getConstItems(), 0..) |_, index| {
+            const bufPassId = lifetime.bufLifetimeMap.getKeyByIndex(@intCast(index));
+
+            const sharedIndex = share.sharedBuffers.getIndexByKey(bufPassId);
 
             if (self.bufAssigns.isKeyUsed(bufPassId) == true) {
                 const bufName = try registry.getBufferName(bufPassId);
                 std.debug.print("ERROR: 6.ResourceAssigner: Buffer Name {s} already assigned!\n", .{bufName});
                 return error.BufEnumAlreadyAssigned;
             }
-            const bufHardwareId = self.usedTransientBufs.buffer[sharedIndex].hardwareBuf;
-            self.bufAssigns.upsert(bufPassId, bufHardwareId);
+            const bufId = self.usedTransientBufs.buffer[sharedIndex].bufId;
+            self.bufAssigns.upsert(bufPassId, bufId);
         }
 
         // Texture Assignments
-        for (share.texShareIndices.getConstItems(), 0..) |sharedIndex, index| {
-            const texPassId = share.texShareIndices.getKeyByIndex(@intCast(index));
+        for (lifetime.texLifetimeMap.getConstItems(), 0..) |_, index| {
+            const texPassId = lifetime.texLifetimeMap.getKeyByIndex(@intCast(index));
 
-            const texHardwareId = self.usedTransientTexes.buffer[sharedIndex].hardwareTex;
+            const sharedIndex = share.sharedTextures.getIndexByKey(texPassId);
 
             if (self.texAssigns.isKeyUsed(texPassId)) {
                 const texName = try registry.getTextureName(texPassId);
                 std.debug.print("ERROR: 6.ResourceAssigner: Texture Name {s} already assigned!\n", .{texName});
                 return error.TexEnumAlreadyAssigned;
             }
-            self.texAssigns.upsert(texPassId, texHardwareId);
+
+            const texId = self.usedTransientTexes.buffer[sharedIndex].texId;
+            self.texAssigns.upsert(texPassId, texId);
         }
 
         // Cleanup Transient Buffers
@@ -360,12 +354,12 @@ pub const RenderAssignerSys = struct {
             const transientBuf = &self.unusedTransientBufs.buffer[index];
 
             if (self.assignedFrames >= transientBuf.lastUsedFrame + rc.MAX_IN_FLIGHT + rc.FRAME_BUILDS_TILL_TRANSIENT_DELETION) {
-                try rendererQueue.append(.{ .removeBuffer = transientBuf.hardwareBuf }); // (Stop Renderer missing?)
+                try rendererQueue.append(.{ .removeBuffer = transientBuf.bufId }); // (Stop Renderer missing?)
 
-                self.requests.append(.{ .destroyBuf = transientBuf.hardwareBuf }) catch return error.RenderAssignerRequestsFull;
-                std.debug.print("6.Resource Assigner: Transient Buf (BufId {}) Deletion send to Renderer\n", .{transientBuf.hardwareBuf});
+                self.requests.append(.{ .destroyBuf = transientBuf.bufId }) catch return error.RenderAssignerRequestsFull;
+                std.debug.print("6.Resource Assigner: Transient Buf (BufId {}) Deletion send to Renderer\n", .{transientBuf.bufId});
 
-                freeUpBufId(self, transientBuf.hardwareBuf);
+                freeUpBufId(self, transientBuf.bufId);
                 self.unusedTransientBufs.swapRemove(@intCast(index));
             }
         }
@@ -377,53 +371,32 @@ pub const RenderAssignerSys = struct {
             const transientTex = &self.unusedTransientTexes.buffer[index];
 
             if (self.assignedFrames >= transientTex.lastUsedFrame + rc.MAX_IN_FLIGHT + rc.FRAME_BUILDS_TILL_TRANSIENT_DELETION) {
-                try rendererQueue.append(.{ .removeTexture = transientTex.hardwareTex }); // (Stop Renderer missing?)
+                try rendererQueue.append(.{ .removeTexture = transientTex.texId }); // (Stop Renderer missing?)
 
-                self.requests.append(.{ .destroyTex = transientTex.hardwareTex }) catch return error.RenderAssignerRequestsFull;
-                std.debug.print("6.Resource Assigner: Transient Tex (TexId {}) Deletion send to Renderer\n", .{transientTex.hardwareTex});
+                self.requests.append(.{ .destroyTex = transientTex.texId }) catch return error.RenderAssignerRequestsFull;
+                std.debug.print("6.Resource Assigner: Transient Tex (TexId {}) Deletion send to Renderer\n", .{transientTex.texId});
 
-                freeUpTexId(self, transientTex.hardwareTex);
+                freeUpTexId(self, transientTex.texId);
                 self.unusedTransientTexes.swapRemove(@intCast(index));
             }
         }
     }
 
-    fn createTransientBuffer(self: *RenderAssignerData, bufDesc: BufDesc, bufId: BufId, rendererQueue: *RendererQueue, _: *MemoryManager) !void {
-        const bufInf = BufInf{
-            .id = bufId,
-            .elementSize = bufDesc.elementSize,
-            .len = bufDesc.len,
-            .mem = bufDesc.mem,
-            .resize = bufDesc.resize,
-            .typ = bufDesc.typ,
-            .update = bufDesc.update,
-        };
-        try rendererQueue.append(.{ .addBuffer = .{ .bufInf = bufInf, .data = null } });
+    fn createTransientBuffer(self: *RenderAssignerData, bufDesc: BufDesc, bufId: BufId, rendererQueue: *RendererQueue) !void {
+        try rendererQueue.append(.{ .addBuffer = .{ .bufId = bufId, .bufDesc = bufDesc, .data = null } });
 
         self.requests.append(.{ .createBuf = bufId }) catch return error.RenderAssignerRequestsFull;
-        std.debug.print("6.Resource Assigner: Transient Buf (BufId {}) Creation send to Renderer\n", .{bufInf.id});
+        std.debug.print("6.Resource Assigner: Transient Buf (BufId {}) Creation send to Renderer\n", .{bufId.val()});
     }
 
-    fn createTransientTexture(self: *RenderAssignerData, texDesc: TexDesc, texId: TexId, rendererQueue: *RendererQueue, _: *MemoryManager) !void {
-        const texInf = TexInf{
-            .id = texId,
-            .mem = texDesc.mem,
-            .typ = texDesc.typ,
-            .texUse = texDesc.texUse,
-            .descriptors = texDesc.descriptors,
-            .width = texDesc.width,
-            .height = texDesc.height,
-            .depth = texDesc.depth,
-            .update = texDesc.update,
-            .resize = texDesc.resize,
-        };
-        try rendererQueue.append(.{ .addTexture = .{ .texInf = texInf, .data = null } });
+    fn createTransientTexture(self: *RenderAssignerData, texDesc: TexDesc, texId: TexId, rendererQueue: *RendererQueue) !void {
+        try rendererQueue.append(.{ .addTexture = .{ .texId = texId, .texDesc = texDesc, .data = null } });
 
         self.requests.append(.{ .createTex = texId }) catch return error.RenderAssignerRequestsFull;
-        std.debug.print("6.Resource Assigner: Transient Tex (TexId {}) Creation send to Renderer\n", .{texInf.id});
+        std.debug.print("6.Resource Assigner: Transient Tex (TexId {}) Creation send to Renderer\n", .{texId.val()});
     }
 
-    fn createBufferManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, rootBufName: []const u8, _: *RendererQueue, _: *MemoryManager) !void {
+    fn createBufferManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, rootBufName: []const u8) !void {
         const bufPassId = registry.getBufferPassId(rootBufName) catch return error.createBufferManuelNoBufPassId;
         const bufDesc = try registry.getBufferDefinition(bufPassId);
 
@@ -447,7 +420,7 @@ pub const RenderAssignerSys = struct {
         self.manualBufs.upsert(bufPassId, manualBuf);
     }
 
-    fn createTextureManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, rootTexName: []const u8, _: *RendererQueue, _: *MemoryManager) !void {
+    fn createTextureManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, rootTexName: []const u8) !void {
         const texPassId = registry.getTexturePassId(rootTexName) catch return error.createBufferManuelNoBufPassId;
         const texDesc = try registry.getTextureDefinition(texPassId);
 
@@ -477,32 +450,23 @@ pub const RenderAssignerSys = struct {
         const subBufExists = self.manualSubBufs.isKeyUsed(subId);
 
         if (subBufExists == false) {
-            const bufInf = BufInf{
-                .id = subId,
-                .mem = bufDesc.mem,
-                .elementSize = bufDesc.elementSize,
-                .len = bufDesc.len,
-                .typ = bufDesc.typ,
-                .update = bufDesc.update,
-                .resize = bufDesc.resize,
-            };
-            self.manualSubBufs.insert(subId, SubResBuffer{ .lastUsedFrame = self.assignedFrames, .bufInf = bufInf, .bufId = subId });
+            self.manualSubBufs.insert(subId, SubResBuffer{ .lastUsedFrame = self.assignedFrames, .bufDesc = bufDesc, .bufId = subId });
         }
 
-        const bufInf = &self.manualSubBufs.getPtrByKey(subId).bufInf;
+        const buf = &self.manualSubBufs.getPtrByKey(subId).bufDesc;
 
         if (self.bufUpdates.isKeyUsed(bufPassId)) {
             const bufUpdate = self.bufUpdates.getPtrByKey(bufPassId);
             const bytes = try convertToByteSlice(bufUpdate.data);
 
-            if (try checkBufferResize(bufDesc.resize, bytes.len, bufInf.elementSize * bufInf.len) == true) {
-                bufInf.len = @intCast(bytes.len / bufInf.elementSize);
+            if (try checkBufferResize(buf.resize, bytes.len, buf.elementSize * buf.len) == true) {
+                buf.len = @intCast(bytes.len / buf.elementSize);
                 std.debug.print("6.Resource Assigner: Buf SubRes (BufId {}) ADJUSTED\n", .{subId.val()});
 
                 if (subBufExists) {
                     try rendererQueue.append(.{ .removeBuffer = subId });
                     self.requests.append(.{ .destroyBuf = subId }) catch return error.RenderAssignerRequestsFull;
-                    try rendererQueue.append(.{ .addBuffer = .{ .bufInf = bufInf.*, .data = null } });
+                    try rendererQueue.append(.{ .addBuffer = .{ .bufId = subId, .bufDesc = buf.*, .data = null } });
                     self.requests.append(.{ .createBuf = subId }) catch return error.RenderAssignerRequestsFull;
                     std.debug.print("6.Resource Assigner: Buf SubRes (BufId {}) RECREATED\n", .{subId.val()});
                 }
@@ -510,7 +474,7 @@ pub const RenderAssignerSys = struct {
         }
 
         if (subBufExists == false) {
-            try rendererQueue.append(.{ .addBuffer = .{ .bufInf = bufInf.*, .data = null } });
+            try rendererQueue.append(.{ .addBuffer = .{ .bufId = subId, .bufDesc = buf.*, .data = null } });
             self.requests.append(.{ .createBuf = subId }) catch return error.RenderAssignerRequestsFull;
             std.debug.print("6.Resource Assigner: Buf SubRes (BufId {}) CREATED\n", .{subId.val()});
         }
@@ -520,36 +484,24 @@ pub const RenderAssignerSys = struct {
         const subTexExists = self.manualSubTexes.isKeyUsed(subId);
 
         if (subTexExists == false) {
-            const texInf = TexInf{
-                .id = subId,
-                .mem = texDesc.mem,
-                .typ = texDesc.typ,
-                .texUse = texDesc.texUse,
-                .descriptors = texDesc.descriptors,
-                .width = texDesc.width,
-                .height = texDesc.height,
-                .depth = texDesc.depth,
-                .update = texDesc.update,
-                .resize = texDesc.resize,
-            };
-            self.manualSubTexes.insert(subId, SubResTexture{ .lastUsedFrame = self.assignedFrames, .texInf = texInf, .texId = subId });
+            self.manualSubTexes.insert(subId, SubResTexture{ .lastUsedFrame = self.assignedFrames, .texDesc = texDesc, .texId = subId });
         }
-        const texInf = &self.manualSubTexes.getPtrByKey(subId).texInf;
+        const tex = &self.manualSubTexes.getPtrByKey(subId).texDesc;
 
         if (self.texUpdates.isKeyUsed(texPassId)) {
-            const oldExtent = vk.VkExtent3D{ .width = texInf.width, .height = texInf.height, .depth = texInf.depth };
+            const oldExtent = vk.VkExtent3D{ .width = tex.width, .height = tex.height, .depth = tex.depth };
             const newExtent = self.texUpdates.getPtrByKey(texPassId).newExtent;
 
             if (try checkTextureResize(texDesc.resize, oldExtent, newExtent) == true) {
-                texInf.width = newExtent.width;
-                texInf.height = newExtent.height;
-                texInf.depth = newExtent.depth;
-                std.debug.print("6.Resource Assigner: Tex SubRes (TexId {}) ADJUSTED ({}x{} to {}x{})\n", .{ subId.val(), oldExtent.width, oldExtent.height, texInf.width, texInf.height });
+                tex.width = newExtent.width;
+                tex.height = newExtent.height;
+                tex.depth = newExtent.depth;
+                std.debug.print("6.Resource Assigner: Tex SubRes (TexId {}) ADJUSTED ({}x{} to {}x{})\n", .{ subId.val(), oldExtent.width, oldExtent.height, tex.width, tex.height });
 
                 if (subTexExists) {
                     try rendererQueue.append(.{ .removeTexture = subId });
                     self.requests.append(.{ .destroyTex = subId }) catch return error.RenderAssignerRequestsFull;
-                    try rendererQueue.append(.{ .addTexture = .{ .texInf = texInf.*, .data = null } });
+                    try rendererQueue.append(.{ .addTexture = .{ .texId = subId, .texDesc = tex.*, .data = null } });
                     self.requests.append(.{ .createTex = subId }) catch return error.RenderAssignerRequestsFull;
                     std.debug.print("6.Resource Assigner: Tex SubRes (TexId {}) RECREATED\n", .{subId.val()});
                 }
@@ -557,13 +509,13 @@ pub const RenderAssignerSys = struct {
         }
 
         if (subTexExists == false) {
-            try rendererQueue.append(.{ .addTexture = .{ .texInf = texInf.*, .data = null } });
+            try rendererQueue.append(.{ .addTexture = .{ .texId = subId, .texDesc = tex.*, .data = null } });
             self.requests.append(.{ .createTex = subId }) catch return error.RenderAssignerRequestsFull;
             std.debug.print("6.Resource Assigner: Tex SubRes (TexId {}) CREATED\n", .{subId.val()});
         }
     }
 
-    fn deleteBufferManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, bufName: []const u8, _: *RendererQueue) !void {
+    fn deleteBufferManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, bufName: []const u8) !void {
         const bufPassId = registry.getBufferPassId(bufName) catch return error.deleteBufferManualNoBufPassId;
         if (self.manualBufs.isKeyUsed(bufPassId) == false) return error.DeleteBufferNotManual;
 
@@ -580,7 +532,7 @@ pub const RenderAssignerSys = struct {
         self.manualBufs.remove(bufPassId);
     }
 
-    fn deleteTextureManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, texName: []const u8, _: *RendererQueue) !void {
+    fn deleteTextureManuel(self: *RenderAssignerData, registry: *const RenderRegistryData, texName: []const u8) !void {
         const texPassId = registry.getTexturePassId(texName) catch return error.deleteTextureManualNoTexPassId;
         if (self.manualTexes.isKeyUsed(texPassId) == false) return error.DeleteBufferNotManual;
 
@@ -615,16 +567,50 @@ pub const RenderAssignerSys = struct {
         assignerData.texIdPool.freeKey(texId.val());
     }
 
-    fn processQueue(self: *RenderAssignerData, registry: *const RenderRegistryData, assignerQueue: *RenderAssignerQueue, rendererQueue: *RendererQueue, memoryMan: *MemoryManager) !void {
+    fn processQueue(self: *RenderAssignerData, registry: *const RenderRegistryData, assignerQueue: *RenderAssignerQueue) !void {
         for (0..assignerQueue.length()) |i| {
             const event = assignerQueue.get(@intCast(i));
             switch (event) {
-                .createManualBuffer => |bufName| try createBufferManuel(self, registry, bufName.get(), rendererQueue, memoryMan),
-                .deleteManualBuffer => |bufName| try deleteBufferManuel(self, registry, bufName.get(), rendererQueue),
-                .createManualTexture => |texName| try createTextureManuel(self, registry, texName.get(), rendererQueue, memoryMan),
-                .deleteManualTexture => |texName| try deleteTextureManuel(self, registry, texName.get(), rendererQueue),
+                .createManualBuffer => |bufName| try createBufferManuel(self, registry, bufName.get()),
+                .deleteManualBuffer => |bufName| try deleteBufferManuel(self, registry, bufName.get()),
+                .createManualTexture => |texName| try createTextureManuel(self, registry, texName.get()),
+                .deleteManualTexture => |texName| try deleteTextureManuel(self, registry, texName.get()),
 
-                .updateBuffer, .updateBufferSegment, .updateTexture => {},
+                .updateBuffer => |updateBuffer| {
+                    const bufPassId = try registry.getBufferPassId(updateBuffer.bufName.get());
+                    const bufDesc = try registry.getBufferDefinition(bufPassId);
+                    if (self.manualBufs.isKeyUsed(bufPassId) == false) return error.BufferUpdateCantFindManual;
+
+                    switch (bufDesc.update) {
+                        .PerFrame, .Often => {},
+                        .Rarely => {
+                            const bufName = try registry.getBufferName(bufPassId);
+                            try deleteBufferManuel(self, registry, bufName);
+                            try createBufferManuel(self, registry, bufName);
+                        },
+                    }
+
+                    self.bufUpdates.upsert(bufPassId, updateBuffer);
+                },
+                .updateBufferSegment => |_| {
+                    return error.UpdateBufferSegmentIncorrectlyImplemented;
+                },
+                .updateTexture => |updateTexture| {
+                    const texPassId = try registry.getTexturePassId(updateTexture.texName.get());
+                    const texDesc = try registry.getTextureDefinition(texPassId);
+                    if (self.manualTexes.isKeyUsed(texPassId) == false) return error.TextureUpdateCantFindManual;
+
+                    switch (texDesc.update) {
+                        .PerFrame, .Often => {},
+                        .Rarely => {
+                            const texName = try registry.getTextureName(texPassId);
+                            try deleteTextureManuel(self, registry, texName);
+                            try createTextureManuel(self, registry, texName);
+                        },
+                    }
+
+                    self.texUpdates.upsert(texPassId, updateTexture);
+                },
             }
         }
     }
@@ -646,60 +632,15 @@ pub const RenderAssignerSys = struct {
             try rendererQueue.append(.{ .updateTexture = .{ .texId = subTexId, .data = texUpdate.data } });
         }
     }
-
-    fn processUpdateQueue(self: *RenderAssignerData, registry: *const RenderRegistryData, assignerQueue: *RenderAssignerQueue, rendererQueue: *RendererQueue, memoryMan: *MemoryManager) !void {
-        for (0..assignerQueue.length()) |i| {
-            const event = assignerQueue.get(@intCast(i));
-            switch (event) {
-                .createManualBuffer, .deleteManualBuffer, .createManualTexture, .deleteManualTexture => {},
-
-                .updateBuffer => |updateBuffer| {
-                    const bufPassId = try registry.getBufferPassId(updateBuffer.bufName.get());
-                    const bufDesc = try registry.getBufferDefinition(bufPassId);
-                    if (self.manualBufs.isKeyUsed(bufPassId) == false) return error.BufferUpdateCantFindManual;
-
-                    switch (bufDesc.update) {
-                        .PerFrame, .Often => {},
-                        .Rarely => {
-                            const bufName = try registry.getBufferName(bufPassId);
-                            try deleteBufferManuel(self, registry, bufName, rendererQueue);
-                            try createBufferManuel(self, registry, bufName, rendererQueue, memoryMan);
-                        },
-                    }
-
-                    self.bufUpdates.upsert(bufPassId, updateBuffer);
-                },
-                .updateBufferSegment => |_| {
-                    return error.UpdateBufferSegmentIncorrectlyImplemented;
-                },
-                .updateTexture => |updateTexture| {
-                    const texPassId = try registry.getTexturePassId(updateTexture.texName.get());
-                    const texDesc = try registry.getTextureDefinition(texPassId);
-                    if (self.manualTexes.isKeyUsed(texPassId) == false) return error.TextureUpdateCantFindManual;
-
-                    switch (texDesc.update) {
-                        .PerFrame, .Often => {},
-                        .Rarely => {
-                            const texName = try registry.getTextureName(texPassId);
-                            try deleteTextureManuel(self, registry, texName, rendererQueue);
-                            try createTextureManuel(self, registry, texName, rendererQueue, memoryMan);
-                        },
-                    }
-
-                    self.texUpdates.upsert(texPassId, updateTexture);
-                },
-            }
-        }
-    }
 };
 
 fn bufDescEqual(bufDesc1: *const BufDesc, bufDesc2: *const BufDesc) bool {
     return std.meta.eql(bufDesc1.*, bufDesc2.*);
 }
 
-// fn texDescComptabile(texDesc1: *const TexDesc, texDesc2: *const TexDesc) bool {
-//     return std.meta.eql(texDesc1.*, texDesc2.*);
-// }
+fn texDescEqual(texDesc1: *const TexDesc, texDesc2: *const TexDesc) bool {
+    return std.meta.eql(texDesc1.*, texDesc2.*);
+}
 
 fn texDescCompatibale(texDesc1: *const TexDesc, texDesc2: *const TexDesc) bool {
     const compatibleShare = texDesc1.share == texDesc2.share;

@@ -1,12 +1,9 @@
-const PassTextureUpdate = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerEvent.PassTextureUpdate;
-const PassBufferUpdate = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerEvent.PassBufferUpdate;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
 const RingList = @import("../.structures/RingList.zig").RingList;
-const TexInf = @import("../render/types/res/Texture.zig").TexInf;
-const BufInf = @import("../render/types/res/Buffer.zig").BufInf;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
+const TexUsage = @import("../render/help/Enums.zig").TexUsage;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
@@ -18,14 +15,14 @@ pub const TextureStringLink = struct {
     from: ?[]const u8 = null, // Should be String?
 };
 
-pub const TextureLink = struct {
-    in: TexPassId,
-    from: ?PassId,
-};
-
 pub const BufferStringLink = struct {
     in: []const u8, // Should be String?
     from: ?[]const u8 = null, // Should be String?
+};
+
+pub const TextureLink = struct {
+    in: TexPassId,
+    from: ?PassId,
 };
 
 pub const BufferLink = struct {
@@ -47,12 +44,29 @@ pub const GraphNode = struct {
     passId: PassId,
 };
 
-pub const PassLifetime = struct {
-    earliest: u16,
-    latest: u16,
+pub const GraphElement = union(enum) {
+    compositeIndex: u16,
+    passId: PassId,
 };
 
-pub const GraphLifetime = struct {
+pub const GraphCompositeNode = struct {
+    level: u16,
+    element: GraphElement,
+};
+
+pub const NodeAccess = struct {
+    nodeIndex: u16,
+    isWrite: bool,
+    nodeTyp: enum { Composite, Pass },
+    rootPassId: ?PassId,
+};
+
+pub const PassRange = struct {
+    start: u16,
+    length: u16,
+};
+
+pub const Lifetime = struct {
     earliest: u16,
     latest: u16,
 };
@@ -65,7 +79,7 @@ pub const ManualBuf = struct {
 pub const SubResTexture = struct {
     lastUsedFrame: u64 = 0,
     texId: TexId,
-    texInf: TexInf,
+    texDesc: TexDesc,
 };
 
 pub const ManualTex = struct {
@@ -76,18 +90,18 @@ pub const ManualTex = struct {
 pub const SubResBuffer = struct {
     lastUsedFrame: u64 = 0,
     bufId: BufId,
-    bufInf: BufInf,
+    bufDesc: BufDesc,
 };
 
 pub const TransientBuffer = struct {
     lastUsedFrame: u64,
-    hardwareBuf: BufId,
+    bufId: BufId,
     bufDesc: BufDesc,
 };
 
 pub const TransientTexture = struct {
     lastUsedFrame: u64,
-    hardwareTex: TexId,
+    texId: TexId,
     texDesc: TexDesc,
 };
 
@@ -98,27 +112,23 @@ pub const PassRefRange = struct {
 
 pub const GraphMemoryNode = struct {
     level: u16,
-    passId: PassId,
+    element: GraphElement,
     memWeight: i64, // bornBytes - dyingBytes,
-};
-
-pub const ResourceVersion = struct {
-    latestWriter: ?PassId = null, // pass that wrote the newest version, null = start version
-    latestIsRead: bool = false, // newest version already has readers
 };
 
 pub const TexReference = struct {
     texPassId: TexPassId,
     passId: PassId,
     rootPassId: ?PassId,
-    access: enum { write, read },
+    isWrite: bool,
+    usage: TexUsage,
 };
 
 pub const BufReference = struct {
     bufPassId: BufPassId,
     passId: PassId,
     rootPassId: ?PassId,
-    access: enum { write, read },
+    isWrite: bool,
 };
 
 pub const BufLifetime = struct {
@@ -131,6 +141,7 @@ pub const TexLifetime = struct {
     texPassId: TexPassId,
     earliest: u16,
     latest: u16,
+    firstUseIsAttachment: bool = false,
 };
 
 pub const SharedBuffer = struct {

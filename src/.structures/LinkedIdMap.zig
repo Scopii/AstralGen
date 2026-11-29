@@ -43,7 +43,7 @@ pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Key
             self.swapIndices(@intCast(self.slotMap.keys[castedKey1]), @intCast(self.slotMap.keys[castedKey2]));
         }
 
-        pub fn link(self: *Self, index: u32, key: Keytype) void {
+        pub fn relink(self: *Self, index: u32, key: Keytype) void {
             const castedKey: smallKeyType = @intCast(key.val() - keyMin);
             const oldKey = self.links[index];
 

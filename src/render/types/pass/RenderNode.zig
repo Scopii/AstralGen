@@ -1,6 +1,7 @@
 const TaskOrMeshIndirectExec = @import("../pass/PassDefinition.zig").TaskOrMeshIndirectExec;
 const VertexIndexedExec = @import("../pass/PassDefinition.zig").VertexIndexedExec;
 const TaskOrMeshExec = @import("../pass/PassDefinition.zig").TaskOrMeshExec;
+const ClearDepthStencil = @import("AttachmentUse.zig").ClearDepthStencil;
 const VertexAttribute = @import("VertexAttribute.zig").VertexAttribute;
 const VertexBufferUse = @import("VertexBufferUse.zig").VertexBufferUse;
 const TexPassId = @import("../../../.configs/idConfig.zig").TexPassId;
@@ -9,14 +10,13 @@ const RenderStateUnion = @import("RenderState.zig").RenderStateUnion;
 const WindowId = @import("../../../.configs/idConfig.zig").WindowId;
 const ShaderId = @import("../../../.configs/idConfig.zig").ShaderId;
 const VertexExec = @import("../pass/PassDefinition.zig").VertexExec;
-const IndexBufferUse = @import("IndexBufferUse.zig").IndexBufferUse;
+const IndexBufferUse = @import("IndexBufferUse.zig").IndexBufUse;
 const PassId = @import("../../../.configs/idConfig.zig").PassId;
 const TextureState = @import("../res/Texture.zig").TextureState;
 const QueryTyp = @import("../base/Cmd.zig").QueryPair.QueryTyp;
 const TexId = @import("../../../.configs/idConfig.zig").TexId;
 const BufId = @import("../../../.configs/idConfig.zig").BufId;
 const ClearColor = @import("AttachmentUse.zig").ClearColor;
-const ClearDepth = @import("AttachmentUse.zig").ClearDepth;
 const String = @import("../../../globalHelper.zig").String;
 const vhE = @import("../../help/Enums.zig");
 
@@ -25,19 +25,6 @@ pub const CompositeNode = struct {
     passId: PassId,
     windowId: WindowId,
     srcTexPassId: TexPassId,
-    viewWidth: u32,
-    viewHeight: u32,
-    viewOffsetX: i32,
-    viewOffsetY: i32,
-    opacity: f32,
-    stretch: bool,
-};
-
-pub const CompositeFill = struct {
-    name: String(30, "NO_COMPOSITE_NAME"), 
-    pass: PassId,
-    windowId: WindowId,
-    srcTexId: TexId,
     viewWidth: u32,
     viewHeight: u32,
     viewOffsetX: i32,
@@ -66,26 +53,6 @@ pub const UiNode = struct {
     };
 };
 
-pub const UiNodeFill = struct {
-    name: String(30, "NO_UI_NODE_NAME"), 
-    windowId: WindowId,
-    displayPos: [2]f32,
-    displaySize: [2]f32,
-    imguiVB: BufId,
-    imguiIB: BufId,
-
-    firstDrawIndex: u32,
-    lastDrawIndex: u32,
-
-    pub const UiDrawFill = struct {
-        drawTex: TexId,
-        clipRect: [4]f32,
-        vtxOffset: i32,
-        idxOffset: u32,
-        elemCount: u32,
-    };
-};
-
 pub const RenderNodeIR = union(enum) {
     updateResourceStates: void,
     recordTransfers: void,
@@ -104,7 +71,6 @@ pub const BarrierState = struct {
     readStages: u64 = 0,
     readAccess: u64 = 0,
 };
-
 
 pub const BarrierMask = struct {
     srcStage: u64 = 0,
@@ -176,8 +142,7 @@ pub const RenderNode = union(enum) {
 
     setColorAttSwapchain: struct { windowId: WindowId, firstUse: bool },
     setColorAtt: struct { texId: TexId, clear: ?ClearColor },
-    setDepthAtt: struct { texId: TexId, clear: ?ClearDepth },
-    setStencilAtt: struct { texId: TexId, clear: ?ClearDepth },
+    setDepthStencilAtt: struct { texId: TexId, clear: ?ClearDepthStencil },
 
     setIndexBuf: IndexBufferUse,
     bindIndexInput: void,

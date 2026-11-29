@@ -1,18 +1,24 @@
 const TaskOrMeshIndirectExecFill = @import("../render/types/pass/PassDefinition.zig").TaskOrMeshIndirectExecFill;
 const ComputeIndirectExecFill = @import("../render/types/pass/PassDefinition.zig").ComputeIndirectExecFill;
+const DepthStencilAttFill = @import("../render/types/pass/AttachmentUse.zig").DepthStencilAttFill;
 const VertexIndexedExec = @import("../render/types/pass/PassDefinition.zig").VertexIndexedExec;
 const PassExecutionFill = @import("../render/types/pass/PassDefinition.zig").PassExecutionFill;
 const VertexBufferFill = @import("../render/types/pass/VertexBufferUse.zig").VertexBufferFill;
 const IndexBufferFill = @import("../render/types/pass/IndexBufferUse.zig").IndexBufferFill;
 const TaskOrMeshExec = @import("../render/types/pass/PassDefinition.zig").TaskOrMeshExec;
 const PassDefinition = @import("../render/types/pass/PassDefinition.zig").PassDefinition;
-const AttachmentFill = @import("../render/types/pass/AttachmentUse.zig").AttachmentFill;
 const PassProperty = @import("../render/types/pass/PassDefinition.zig").PassProperty;
+const TextureStringLink = @import("../renderGraph/components.zig").TextureStringLink;
+const ColorAttFill = @import("../render/types/pass/AttachmentUse.zig").ColorAttFill;
+const ColorAttSlot = @import("../render/types/pass/AttachmentUse.zig").ColorAttSlot;
 const ComputeExec = @import("../render/types/pass/PassDefinition.zig").ComputeExec;
 const VertexExec = @import("../render/types/pass/PassDefinition.zig").VertexExec;
 const RenderRegistryData = @import("RenderRegistryData.zig").RenderRegistryData;
 const TextureFill = @import("../render/types/pass/TextureUse.zig").TextureFill;
+const TextureSlot = @import("../render/types/pass/TextureUse.zig").TextureSlot;
 const BufferFill = @import("../render/types/pass/BufferUse.zig").BufferFill;
+const TextureLink = @import("../renderGraph/components.zig").TextureLink;
+const BufferLink = @import("../renderGraph/components.zig").BufferLink;
 const Pass = @import("../render/types/pass/PassDefinition.zig").Pass;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
@@ -80,78 +86,41 @@ pub const RenderRegistrySys = struct {
         };
 
         for (passDef.passAttributes.constSlice()) |passAttrib| {
-            const newProperty = switch (passAttrib) {
-                .shaderInf => |shaderInf| PassProperty{ .shaderInf = shaderInf },
+            const newProperty: PassProperty = switch (passAttrib) {
+                .shaderInf => |shaderInf| .{ .shaderInf = shaderInf },
 
-                .vertexAttribute => |vertexAttribute| PassProperty{ .vertexAttribute = vertexAttribute },
+                .vertexAttribute => |vertexAttribute| .{ .vertexAttribute = vertexAttribute },
 
-                .renderState => |renderState| PassProperty{ .renderState = renderState },
+                .renderState => |renderState| .{ .renderState = renderState },
 
-                .passLink => |passLink| PassProperty{ .passLink = try registry.getPassId(passLink.predecessor) },
+                .passLink => |passLink| .{ .passLink = try registry.getPassId(passLink.predecessor) },
 
-                .bufLink => |bufLink| PassProperty{ .bufLink = .{ .in = try registry.getBufferPassId(bufLink.in), .from = if (bufLink.from) |from| try registry.getPassId(from) else null } },
+                .bufLink => |bufLink| .{ .bufLink = .{ .in = try registry.getBufferPassId(bufLink.in), .from = if (bufLink.from) |from| try registry.getPassId(from) else null } },
 
-                .texLink => |texLink| PassProperty{ .texLink = .{ .in = try registry.getTexturePassId(texLink.in), .from = if (texLink.from) |from| try registry.getPassId(from) else null } },
+                .texLink => |texLink| .{ .texLink = .{ .in = try registry.getTexturePassId(texLink.in), .from = if (texLink.from) |from| try registry.getPassId(from) else null } },
 
-                .indexBuffer => |indexBuffer| PassProperty{ .indexBuffer = IndexBufferFill{ .bufPassId = try registry.getBufferPassId(indexBuffer.bufInput), .indexType = indexBuffer.indexType } },
-
-                .vertexBuffer => |vertexBuffer| PassProperty{
-                    .vertexBuffer = VertexBufferFill{
-                        .bufPassId = try registry.getBufferPassId(vertexBuffer.bufInput),
-                        .binding = vertexBuffer.binding,
-                        .stride = vertexBuffer.stride,
-                        .inputRate = vertexBuffer.inputRate,
-                    },
+                .indexBuffer => |indexBuf| .{
+                    .indexBuffer = indexBuf.swapBuf(BufferLink{ .in = try registry.getBufferPassId(indexBuf.buf.in), .from = if (indexBuf.buf.from) |from| try registry.getPassId(from) else null }),
                 },
 
-                .bufSlot => |bufSlot| PassProperty{
-                    .bufSlot = BufferFill{
-                        .bufLink = .{ .in = try registry.getBufferPassId(bufSlot.bufLink.in), .from = if (bufSlot.bufLink.from) |from| try registry.getPassId(from) else null },
-                        .stage = bufSlot.stage,
-                        .access = bufSlot.access,
-                        .shaderSlot = bufSlot.shaderSlot,
-                    },
+                .vertexBuffer => |vertBuf| .{
+                    .vertexBuffer = vertBuf.swapBuf(BufferLink{ .in = try registry.getBufferPassId(vertBuf.buf.in), .from = if (vertBuf.buf.from) |from| try registry.getPassId(from) else null }),
                 },
 
-                .texSlot => |texSlot| PassProperty{
-                    .texSlot = TextureFill{
-                        .texLink = .{ .in = try registry.getTexturePassId(texSlot.texLink.in), .from = if (texSlot.texLink.from) |from| try registry.getPassId(from) else null },
-                        .stage = texSlot.stage,
-                        .access = texSlot.access,
-                        .layout = texSlot.layout,
-                        .descUse = texSlot.descUse,
-                        .shaderSlot = texSlot.shaderSlot,
-                    },
+                .bufSlot => |bufSlot| .{
+                    .bufSlot = bufSlot.swapBuf(BufferLink{ .in = try registry.getBufferPassId(bufSlot.buf.in), .from = if (bufSlot.buf.from) |from| try registry.getPassId(from) else null }),
                 },
 
-                .colorAtt => |colorAtt| PassProperty{
-                    .colorAtt = AttachmentFill{
-                        .texLink = .{ .in = try registry.getTexturePassId(colorAtt.texLink.in), .from = if (colorAtt.texLink.from) |from| try registry.getPassId(from) else null },
-                        .stage = colorAtt.stage,
-                        .access = colorAtt.access,
-                        .layout = colorAtt.layout,
-                        .clear = colorAtt.clear,
-                    },
+                .texSlot => |texSlot| .{
+                    .texSlot = texSlot.swapTex(TextureLink{ .in = try registry.getTexturePassId(texSlot.tex.in), .from = if (texSlot.tex.from) |from| try registry.getPassId(from) else null }),
                 },
 
-                .depthAtt => |depthAtt| PassProperty{
-                    .depthAtt = AttachmentFill{
-                        .texLink = .{ .in = try registry.getTexturePassId(depthAtt.texLink.in), .from = if (depthAtt.texLink.from) |from| try registry.getPassId(from) else null },
-                        .stage = depthAtt.stage,
-                        .access = depthAtt.access,
-                        .layout = depthAtt.layout,
-                        .clear = depthAtt.clear,
-                    },
+                .colorAtt => |att| .{
+                    .colorAtt = att.swapTex(TextureLink{ .in = try registry.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try registry.getPassId(from) else null }),
                 },
 
-                .stencilAtt => |stencilAtt| PassProperty{
-                    .stencilAtt = AttachmentFill{
-                        .texLink = .{ .in = try registry.getTexturePassId(stencilAtt.texLink.in), .from = if (stencilAtt.texLink.from) |from| try registry.getPassId(from) else null },
-                        .stage = stencilAtt.stage,
-                        .access = stencilAtt.access,
-                        .layout = stencilAtt.layout,
-                        .clear = stencilAtt.clear,
-                    },
+                .depthStencilAtt => |att| .{
+                    .depthStencilAtt = att.swapTex(TextureLink{ .in = try registry.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try registry.getPassId(from) else null }),
                 },
             };
 

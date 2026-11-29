@@ -23,31 +23,36 @@ pub const SorterSys = struct {
 
         try self.sortedRenderIR.append(.recordTransfers);
 
-        const graphNodes = optimizer.optimizedGraph.getConstItems();
+        const graphNodes = optimizer.graphMemNodes.constSlice();
+
+        var batchStart: u16 = 0;
 
         for (graphNodes, 0..) |graphNode, index| {
-            const curRange = optimizer.levelRanges.getByKey(@intCast(graphNode.level));
-            const batchEnds = rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES == false or curRange.last == index + 1;
-            const batch = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES) graphNodes[curRange.first..curRange.last] else graphNodes[index .. index + 1];
+            const batchEnding = if (rc.FRAME_GRAPH_USE_GRAPH_LEVEL_LIFETIMES == false or index == graphNodes.len - 1 or graphNode.level != graphNodes[index + 1].level) true else false;
 
-            if (batchEnds) {
+            if (batchEnding) {
+                const batchFirst = batchStart;
+                const batch = graphNodes[batchFirst .. index + 1];
+                batchStart = @intCast(index + 1);
+
                 try self.sortedRenderIR.append(.syncPoint);
 
                 var hasClears = false;
 
-                for (batch) |batchNode| {
-                    if (share.bufClearIndices.isKeyUsed(batchNode.passId) == true) {
-                        const bufClearRange = share.bufClearIndices.getByKey(batchNode.passId);
+                for (batchFirst..index + 1) |nodePos| {
+                    if (share.bufClearIndices.isKeyUsed(@intCast(nodePos)) == true) {
+                        const bufClearRange = share.bufClearIndices.getByKey(@intCast(nodePos));
 
                         for (share.bufClears.constSlice()[bufClearRange.first..bufClearRange.last]) |bufClear| {
                             try self.sortedRenderIR.append(.{ .clearBufIR = bufClear.bufPassId });
                             hasClears = true;
                         }
                     }
-                    if (share.texClearIndices.isKeyUsed(batchNode.passId) == true) {
-                        const texClearRange = share.texClearIndices.getByKey(batchNode.passId);
 
-                        for (share.texClear.constSlice()[texClearRange.first..texClearRange.last]) |texClear| {
+                    if (share.texClearIndices.isKeyUsed(@intCast(nodePos)) == true) {
+                        const texClearRange = share.texClearIndices.getByKey(@intCast(nodePos));
+
+                        for (share.texClears.constSlice()[texClearRange.first..texClearRange.last]) |texClear| {
                             try self.sortedRenderIR.append(.{ .clearTexIR = texClear.texPassId });
                             hasClears = true;
                         }
@@ -56,21 +61,17 @@ pub const SorterSys = struct {
 
                 if (hasClears) try self.sortedRenderIR.append(.syncPoint);
 
-                // Passes
+                // Graph Nodes
                 for (batch) |batchNode| {
-                    try self.sortedRenderIR.append(.{ .passIR = batchNode.passId });
-                }
-
-                // Composites
-
-                for (batch) |batchNode| {
-                    if (compositeData.compositeRanges.isKeyUsed(batchNode.passId) == true) {
-                        const compRange = compositeData.compositeRanges.getByKey(batchNode.passId);
-
-                        for (compositeData.sortedComposites.constSlice()[compRange.first..compRange.last]) |composite| {
-                            try self.sortedRenderIR.append(.syncPoint); // Needs Sync points for correct overlaps
+                    switch (batchNode.element) {
+                        .passId => |passId| {
+                            try self.sortedRenderIR.append(.{ .passIR = passId });
+                        },
+                        .compositeIndex => |compIndex| {
+                            const composite = compositeData.composites.constSlice()[compIndex];
+                            try self.sortedRenderIR.append(.syncPoint);
                             try self.sortedRenderIR.append(.{ .compositeIR = composite });
-                        }
+                        },
                     }
                 }
             }

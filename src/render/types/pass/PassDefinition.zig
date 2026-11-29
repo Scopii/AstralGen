@@ -3,25 +3,26 @@ const BufferStringLink = @import("../../../renderGraph/components.zig").BufferSt
 const TextureLink = @import("../../../renderGraph/components.zig").TextureLink;
 const BufferLink = @import("../../../renderGraph/components.zig").BufferLink;
 const RenderStateUnion = @import("../pass/RenderState.zig").RenderStateUnion;
+const DepthStencilAttSlot = @import("AttachmentUse.zig").DepthStencilAttSlot;
+const DepthStencilAttFill = @import("AttachmentUse.zig").DepthStencilAttFill;
 const FixedList = @import("../../../.structures/FixedList.zig").FixedList;
+const ClearDepthStencil = @import("AttachmentUse.zig").ClearDepthStencil;
 const PassLink = @import("../../../renderGraph/components.zig").PassLink;
 const VertexBufferSlot = @import("VertexBufferUse.zig").VertexBufferSlot;
 const VertexBufferFill = @import("VertexBufferUse.zig").VertexBufferFill;
 const VertexAttribute = @import("VertexAttribute.zig").VertexAttribute;
-const IndexBufferSlot = @import("IndexBufferUse.zig").IndexBufferSlot;
-const IndexBufferFill = @import("IndexBufferUse.zig").IndexBufferFill;
+const IndexBufferSlot = @import("IndexBufferUse.zig").IndexBufSlot;
+const IndexBufferFill = @import("IndexBufferUse.zig").IndexBufFill;
 const BufPassId = @import("../../../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../../../.configs/idConfig.zig").TexPassId;
 const ShaderInf = @import("../../../shader/ShaderInf.zig").ShaderInf;
-const AttachmentSlot = @import("AttachmentUse.zig").AttachmentSlot;
-const AttachmentFill = @import("AttachmentUse.zig").AttachmentFill;
 const RenderState = @import("../pass/RenderState.zig").RenderState;
 const PassId = @import("../../../.configs/idConfig.zig").PassId;
+const ColorAttSlot = @import("AttachmentUse.zig").ColorAttSlot;
+const ColorAttFill = @import("AttachmentUse.zig").ColorAttFill;
 const BufId = @import("../../../.configs/idConfig.zig").BufId;
 const TexId = @import("../../../.configs/idConfig.zig").TexId;
 const ClearColor = @import("AttachmentUse.zig").ClearColor;
-const ClearDepth = @import("AttachmentUse.zig").ClearDepth;
-const ClearValue = @import("AttachmentUse.zig").ClearValue;
 const String = @import("../../../globalHelper.zig").String;
 const TextureSlot = @import("TextureUse.zig").TextureSlot;
 const TextureFill = @import("TextureUse.zig").TextureFill;
@@ -46,6 +47,9 @@ pub const ComputeIndirectExec = struct { indirectBuf: BufId, indirectBufOffset: 
 pub const TaskOrMeshIndirectExecSlot = struct { indirectBuf: []const u8, bufOffset: u64 = 0 }; // drawCount: u32, stride: u32 missing?
 pub const TaskOrMeshIndirectExecFill = struct { indirectBufId: BufPassId, bufOffset: u64 = 0 }; // drawCount: u32, stride: u32 missing?
 pub const TaskOrMeshIndirectExec = struct { indirectBufId: BufId, bufOffset: u64 = 0, drawCount: u32, stride: u32 };
+
+const BufUseKind = enum { UniformRead, StorageRead, StorageWrite, StorageReadWrite, IndirectRead };
+const TextureUseKind = enum { SampledRead, StorageRead, StorageWrite, StorageReadWrite };
 
 pub const PassExecutionFill = union(enum) {
     compute: ComputeExec,
@@ -98,8 +102,7 @@ const AttributeCounts = struct {
     meshForTasks: u8 = 0,
     meshOnly: u8 = 0,
     colorAtts: u8 = 0,
-    depthAtts: u8 = 0,
-    stencilAtts: u8 = 0,
+    depthStencilAtts: u8 = 0,
     vertBufs: u8 = 0,
     indexBufs: u8 = 0,
     vertAttributes: u8 = 0,
@@ -111,9 +114,8 @@ pub const PassProperty = union(enum) {
     bufSlot: BufferFill,
     texSlot: TextureFill,
 
-    colorAtt: AttachmentFill,
-    depthAtt: AttachmentFill,
-    stencilAtt: AttachmentFill,
+    colorAtt: ColorAttFill,
+    depthStencilAtt: DepthStencilAttFill,
 
     vertexBuffer: VertexBufferFill,
     indexBuffer: IndexBufferFill,
@@ -131,9 +133,8 @@ pub const PassAttribute = union(enum) {
     bufSlot: BufferSlot,
     texSlot: TextureSlot,
 
-    colorAtt: AttachmentSlot,
-    depthAtt: AttachmentSlot,
-    stencilAtt: AttachmentSlot,
+    colorAtt: ColorAttSlot,
+    depthStencilAtt: DepthStencilAttSlot,
 
     vertexBuffer: VertexBufferSlot,
     indexBuffer: IndexBufferSlot,
@@ -149,12 +150,43 @@ pub const PassAttribute = union(enum) {
         return .{ .shaderInf = shaderInf };
     }
 
-    pub fn buf(bufLink: BufferStringLink, stage: vhE.PipeStage, bufUseKind: BufferSlot.BufUseKind, shaderSlot: ?u8) PassAttribute {
-        return .{ .bufSlot = BufferSlot.init(bufLink, stage, bufUseKind, shaderSlot) };
+    pub fn buf(bufLink: BufferStringLink, stage: vhE.PipeStage, bufUseKind: BufUseKind, shaderSlot: ?u8) PassAttribute {
+        const access: vhE.PipeAccess = switch (bufUseKind) {
+            .UniformRead => .UniformRead,
+            .StorageRead => .StorageRead,
+            .StorageWrite => .StorageWrite,
+            .StorageReadWrite => .StorageReadWrite,
+            .IndirectRead => .IndirectRead,
+        };
+        return .{ .bufSlot = BufferSlot{ .buf = bufLink, .stage = stage, .access = access, .shaderSlot = if (shaderSlot) |slot| slot else null } };
     }
 
-    pub fn tex(texLink: TextureStringLink, stage: vhE.PipeStage, texUseKind: TextureSlot.TextureUseKind, shaderSlot: ?u8) PassAttribute {
-        return .{ .texSlot = TextureSlot.init(texLink, stage, texUseKind, shaderSlot) };
+    pub fn tex(texLink: TextureStringLink, stage: vhE.PipeStage, texUseKind: TextureUseKind, shaderSlot: ?u8) PassAttribute {
+        const layout: vhE.ImageLayout = switch (texUseKind) {
+            .SampledRead => .ReadOnly,
+            .StorageRead, .StorageWrite, .StorageReadWrite => .General,
+        };
+
+        const descUse: vhE.TexDescriptor = switch (texUseKind) {
+            .SampledRead => .Sampled,
+            .StorageRead, .StorageWrite, .StorageReadWrite => .Storage,
+        };
+
+        const access: vhE.PipeAccess = switch (texUseKind) {
+            .SampledRead => .SampledRead,
+            .StorageRead => .StorageRead,
+            .StorageWrite => .StorageWrite,
+            .StorageReadWrite => .StorageReadWrite,
+        };
+
+        return .{ .texSlot = TextureSlot{
+            .tex = texLink,
+            .stage = stage,
+            .access = access,
+            .layout = layout,
+            .shaderSlot = if (shaderSlot) |slot| slot else null,
+            .descUse = descUse,
+        } };
     }
 
     pub fn texDep(texLink: TextureStringLink) PassAttribute {
@@ -170,27 +202,23 @@ pub const PassAttribute = union(enum) {
     }
 
     pub fn color(texLink: TextureStringLink, stage: vhE.PipeStage, access: vhE.PipeAccess, clearColor: ?ClearColor) PassAttribute {
-        return .{ .colorAtt = AttachmentSlot.init(texLink, stage, access, if (clearColor) |col| ClearValue{ .color = col } else null) };
+        return .{ .colorAtt = ColorAttSlot{ .tex = texLink, .stage = stage, .access = access, .layout = if (access.isReadOnly()) .ReadOnly else .Attachment, .clear = clearColor } };
     }
 
-    pub fn depth(texLink: TextureStringLink, stage: vhE.PipeStage, access: vhE.PipeAccess, clear: ?ClearDepth) PassAttribute {
-        return .{ .depthAtt = AttachmentSlot.init(texLink, stage, access, if (clear) |dep| ClearValue{ .depth = dep } else null) };
-    }
-
-    pub fn stencil(texLink: TextureStringLink, stage: vhE.PipeStage, access: vhE.PipeAccess, clear: ?ClearDepth) PassAttribute {
-        return .{ .stencilAtt = AttachmentSlot.init(texLink, stage, access, if (clear) |dep| ClearValue{ .depth = dep } else null) };
+    pub fn depthStencil(texLink: TextureStringLink, stage: vhE.PipeStage, access: vhE.PipeAccess, clear: ?ClearDepthStencil) PassAttribute {
+        return .{ .depthStencilAtt = DepthStencilAttSlot{ .tex = texLink, .stage = stage, .access = access, .layout = if (access.isReadOnly()) .ReadOnly else .Attachment, .clear = clear } };
     }
 
     pub fn vertexBuf(bufInput: []const u8, binding: u32, stride: u32, inputRate: c_uint) PassAttribute {
-        return .{ .vertexBuffer = VertexBufferSlot.init(bufInput, binding, stride, inputRate) };
+        return .{ .vertexBuffer = VertexBufferSlot{ .bufInput = bufInput, .binding = binding, .stride = stride, .inputRate = inputRate } };
     }
 
     pub fn indexBuf(bufInput: []const u8, indexType: c_uint) PassAttribute {
-        return .{ .indexBuffer = IndexBufferSlot.init(bufInput, indexType) };
+        return .{ .indexBuffer = IndexBufferSlot{ .bufInput = bufInput, .indexType = indexType } };
     }
 
     pub fn vertexAttrib(location: u32, binding: u32, format: c_uint, offset: u32) PassAttribute {
-        return .{ .vertexAttribute = VertexAttribute.init(location, binding, format, offset) };
+        return .{ .vertexAttribute = VertexAttribute{ .location = location, .binding = binding, .format = format, .offset = offset } };
     }
 
     pub fn state(stateUnion: RenderStateUnion) PassAttribute {
@@ -247,8 +275,7 @@ pub const PassDefinition = struct {
                 .texSlot => counts.bufAndTex += 1,
 
                 .colorAtt => counts.colorAtts += 1,
-                .depthAtt => counts.depthAtts += 1,
-                .stencilAtt => counts.stencilAtts += 1,
+                .depthStencilAtt => counts.depthStencilAtts += 1,
 
                 .vertexBuffer => counts.vertBufs += 1,
                 .indexBuffer => counts.indexBufs += 1,
@@ -280,8 +307,7 @@ pub const PassDefinition = struct {
         if (counts.meshOnly != 0) return error.ComputePassHasMeshNoTaskShader;
 
         if (counts.colorAtts != 0) return error.ComputePassHasColorAtts;
-        if (counts.depthAtts != 0) return error.ComputePassHasDepthAtts;
-        if (counts.stencilAtts != 0) return error.ComputePassHasStencilAtts;
+        if (counts.depthStencilAtts != 0) return error.ComputePassHasDepthStencilAtts;
 
         if (counts.vertBufs != 0) return error.ComputePassHasVertexBufs;
         if (counts.indexBufs != 0) return error.ComputePassHasIndexBufs;
@@ -289,19 +315,18 @@ pub const PassDefinition = struct {
     }
 
     pub fn isTaskOrMeshValid(counts: AttributeCounts) !void {
-        if (counts.comps != 0) return error.GraphicsPassHasCompShader;
-        if (counts.verts != 0) return error.GraphicsPassNeedsVertShader;
-        if (counts.frags != 1) return error.GraphicsPassNeedsFragShader;
+        if (counts.comps != 0) return error.MeshOrTaskPassHasCompShader;
+        if (counts.verts != 0) return error.MeshOrTaskPassHasVertShader;
+        if (counts.frags != 1) return error.MeshOrTaskPassNeedsFragShader;
 
         const isValidMesh = (counts.tasks == 0 and counts.meshForTasks == 0 and counts.meshOnly == 1);
         const isValidTaskMesh = (counts.tasks == 1 and counts.meshForTasks == 1 and counts.meshOnly == 0);
         if (isValidMesh or isValidTaskMesh) {} else return error.MeshOrTaskPassNeedsInvalidShaders;
 
         if (counts.colorAtts > 8) return error.MeshOrTaskPassHasTooManyColorAtts;
-        if (counts.depthAtts > 1) return error.MeshOrTaskPassHasTooManyDepthAtts;
-        if (counts.stencilAtts > 1) return error.MeshOrTaskPassHasTooManyStencilAtts;
+        if (counts.depthStencilAtts > 1) return error.MeshOrTaskPassHasTooManyDepthStencilAtts;
 
-        if (counts.vertBufs != 0) return error.MeshOrTaskPassHasIndexBufs;
+        if (counts.vertBufs != 0) return error.MeshOrTaskPassHasVertexBufs;
         if (counts.indexBufs != 0) return error.MeshOrTaskPassHasIndexBufs;
         if (counts.vertAttributes != 0) return error.MeshOrTaskPassHasVertAttributes;
     }
@@ -310,15 +335,14 @@ pub const PassDefinition = struct {
         if (counts.comps != 0) return error.GraphicsPassHasCompShader;
         if (counts.verts != 1) return error.GraphicsPassNeedsVertShader;
         if (counts.frags != 1) return error.GraphicsPassNeedsFragShader;
-        if (counts.tasks != 0) return error.GraphicsPassNeedsTaskShader;
+        if (counts.tasks != 0) return error.GraphicsPassHasTaskShader;
         if (counts.meshForTasks != 0) return error.GraphicsPassHasMeshWithTaskShader;
         if (counts.meshOnly != 0) return error.GraphicsPassHasMeshNoTaskShader;
 
         if (counts.colorAtts > 8) return error.GraphicsPassHasTooManyColorAtts;
-        if (counts.depthAtts > 1) return error.GraphicsPassHasTooManyDepthAtts;
-        if (counts.stencilAtts > 1) return error.GraphicsPassHasTooManyStencilAtts;
+        if (counts.depthStencilAtts > 1) return error.MeshOrTaskPassHasTooManyDepthStencilAtts;
 
-        if (counts.vertBufs > 4) return error.GraphicsPassTooManyIndexBufs;
+        if (counts.vertBufs > 4) return error.GraphicsPassTooManyVertexBufs;
         if (counts.indexBufs > 1) return error.GraphicsPassHasTooManyIndexBufs;
         if (counts.vertAttributes > 16) return error.GraphicsPassHasTooManyVertAttributes;
     }

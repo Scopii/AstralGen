@@ -139,7 +139,7 @@ pub fn QuantTemplate(
             p.PassAttrib.shader(def.fragShader),
             //
             p.PassAttrib.color(def.colorAtt, .ColorAtt, .ColorAttReadWrite, .{ .R = 0.0, .G = 0.0, .B = 0.0, .A = 0.0 }),
-            p.PassAttrib.depth(def.depthAtt, .EarlyAndLateFragTest, .DepthStencilReadWrite, .{ .depthStencil = .{ .depth = 0.0, .stencil = 0 } }),
+            p.PassAttrib.depthStencil(def.depthAtt, .EarlyAndLateFragTest, .DepthStencilReadWrite, .{ .depth = 0.0, .stencil = null }),
             //
             p.PassAttrib.buf(def.indirectBuf, .DrawIndirect, .IndirectRead, null),
             p.PassAttrib.buf(def.viewCam, .Mesh, .UniformRead, 0),

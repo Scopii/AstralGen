@@ -1,6 +1,7 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const CompositeNode = @import("../render/types/pass/RenderNode.zig").CompositeNode;
 const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
+const GraphCompositeNode = @import("../renderGraph/components.zig").GraphCompositeNode;
 const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
 const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
@@ -19,8 +20,7 @@ pub const CompositeData = struct {
     passExtents: SimpleIdMap(struct { width: u32, height: u32 }, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
     composites: FixedList(CompositeNode, rc.MAX_WINDOWS * 4) = .{},
 
-    compositeRanges: SimpleIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
-    sortedComposites: FixedList(CompositeNode, rc.MAX_WINDOWS * 4) = .{},
+    compositeGraph: FixedList(GraphCompositeNode, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
 };
 
 pub const CompositeSys = struct {
@@ -37,8 +37,7 @@ pub const CompositeSys = struct {
         self.composites.clear();
         self.passExtents.clear();
 
-        self.compositeRanges.clear();
-        self.sortedComposites.clear();
+        self.compositeGraph.clear();
 
         // Check every Window
         for (windowData.activeWindows.constSlice()) |window| {
@@ -97,28 +96,21 @@ pub const CompositeSys = struct {
             }
         }
 
-        // Counting composites per Pass
-        for (self.composites.constSlice()) |composite| {
-            if (self.compositeRanges.isKeyUsed(composite.passId) == false) {
-                self.compositeRanges.insert(composite.passId, .{ .first = 0, .last = 1 });
-            } else self.compositeRanges.getPtrByKey(composite.passId).last += 1;
-        }
+        // Adding all Composites to Graph
+        const graphNodes = graph.graph.getConstItems();
 
-        // Mapping Counts to First and Last Indices of each Pass
-        var nextStart: u16 = 0;
-        for (self.compositeRanges.getItems()) |*range| {
-            const count = range.last;
-            range.first = nextStart;
-            range.last = nextStart;
-            nextStart += count;
-        }
+        for (graphNodes, 0..) |graphNode, graphIndex| {
+            try self.compositeGraph.append(.{ .level = graphNode.level, .element = .{ .passId = graphNode.passId } });
 
-        // Moving all Composites into their Pass Index Spaces
-        self.sortedComposites.len = @intCast(self.composites.constSlice().len);
-        for (self.composites.constSlice()) |composite| {
-            const range = self.compositeRanges.getPtrByKey(composite.passId);
-            self.sortedComposites.buffer[range.last] = composite;
-            range.last += 1;
+            const lastEntry = graphIndex == graphNodes.len - 1;
+
+            if (lastEntry or graphNodes[graphIndex + 1].level != graphNode.level) {
+                for (self.composites.constSlice(), 0..) |comp, compIndex| {
+                    if (graph.graph.getByKey(comp.passId).level == graphNode.level) {
+                        try self.compositeGraph.append(.{ .level = graphNode.level + 1, .element = .{ .compositeIndex = @intCast(compIndex) } });
+                    }
+                }
+            }
         }
 
         // Debug Output
@@ -136,6 +128,19 @@ pub const CompositeSys = struct {
                 const passName = try registry.getPassName(comp.passId);
                 const texName = try registry.getTextureName(comp.srcTexPassId);
                 std.debug.print("- Composite {}. {s} (Pass {s}) (Tex {s}) [{}x{} @ {},{}]\n", .{ i, comp.name.get(), passName, texName, comp.viewWidth, comp.viewHeight, comp.viewOffsetX, comp.viewOffsetY });
+            }
+            std.debug.print("\n", .{});
+            for (self.compositeGraph.constSlice(), 0..) |element, i| {
+                switch (element.element) {
+                    .compositeIndex => |compIndex| {
+                        const compositeName = self.composites.constSlice()[compIndex].name.get();
+                        std.debug.print("- Nr. {}: .( .level = {}, .composite = {s})\n", .{ i, element.level, compositeName });
+                    },
+                    .passId => |passId| {
+                        const passName = try registry.getPassName(passId);
+                        std.debug.print("- Nr. {}: .( .level = {}, .pass = {s})\n", .{ i, element.level, passName });
+                    },
+                }
             }
             std.debug.print("\n", .{});
         }

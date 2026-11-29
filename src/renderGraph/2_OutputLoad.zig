@@ -9,13 +9,11 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const OutputLoadData = struct {
-    pendingPasses: FixedList(PassId, rc.PASS_MAX) = .{},
     activePasses: SimpleIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
 };
 
 pub const OutputLoadSys = struct {
     pub fn build(self: *OutputLoadData, passLoad: *const PassLoadData, registry: *const RenderRegistryData, viewportData: *const ViewportData, manuelPasses: []const PassId, debug: bool) !void {
-        self.pendingPasses.clear();
         self.activePasses.clear();
 
         // Load Producing Passes of Each Viewports Output
@@ -37,13 +35,9 @@ pub const OutputLoadSys = struct {
                 const refRange = passLoad.texRefs.constSlice()[texRange.first..texRange.last];
 
                 var foundTex = false;
-
                 for (refRange) |texRef| {
                     if (texPassId == texRef.texPassId) {
-                        if (self.activePasses.isKeyUsed(passId) == false) {
-                            self.activePasses.upsert(passId, passId);
-                            try self.pendingPasses.append(passId);
-                        }
+                        self.activePasses.upsert(passId, passId);
                         foundTex = true;
                         break;
                     }
@@ -56,41 +50,40 @@ pub const OutputLoadSys = struct {
             }
         }
 
-        // Manuel Passes (NO Outputs but still inserts dependencies)
-        for (manuelPasses) |manuelPass| {
-            if (self.activePasses.isKeyUsed(manuelPass)) continue; // already found
-            self.activePasses.upsert(manuelPass, manuelPass); // always mark
-            if (rc.FRAME_GRAPH_INSERT_MANUAL_DEPENDENCY_PASSES) try self.pendingPasses.append(manuelPass);
+        // Manual Passes (before traversal if their dependencies should also be pulled in)
+        if (rc.FRAME_GRAPH_INSERT_MANUAL_DEPENDENCY_PASSES) {
+            for (manuelPasses) |manuelPass| {
+                if (self.activePasses.isKeyUsed(manuelPass) == false) self.activePasses.insert(manuelPass, manuelPass);
+            }
         }
 
-        // Backwards Traversal to activate all required Passes
-        while (self.pendingPasses.len != 0) {
-            const passId = self.pendingPasses.pop().?;
+        // Backwards Traversal to activate all required Passes (activePasses is the BFS queue)
+        var readIndex: u32 = 0;
+        while (readIndex < self.activePasses.getLength()) {
+            const passId = self.activePasses.getByIndex(readIndex);
+            readIndex += 1;
 
             // Traverse Textures
             const texRange = passLoad.texRanges.getByKey(passId);
-            const texRefs = passLoad.texRefs.constSlice()[texRange.first..texRange.last];
-
-            for (texRefs) |texRef| {
+            for (passLoad.texRefs.constSlice()[texRange.first..texRange.last]) |texRef| {
                 if (texRef.rootPassId) |rootPassId| {
-                    if (self.activePasses.isKeyUsed(rootPassId) == false) {
-                        self.activePasses.upsert(rootPassId, rootPassId);
-                        try self.pendingPasses.append(rootPassId);
-                    }
+                    if (self.activePasses.isKeyUsed(rootPassId) == false) self.activePasses.insert(rootPassId, rootPassId);
                 }
             }
 
             // Traverse Buffers
             const bufRange = passLoad.bufRanges.getByKey(passId);
-            const bufRefs = passLoad.bufRefs.constSlice()[bufRange.first..bufRange.last];
-
-            for (bufRefs) |bufRef| {
+            for (passLoad.bufRefs.constSlice()[bufRange.first..bufRange.last]) |bufRef| {
                 if (bufRef.rootPassId) |rootPassId| {
-                    if (self.activePasses.isKeyUsed(rootPassId) == false) {
-                        self.activePasses.upsert(rootPassId, rootPassId);
-                        try self.pendingPasses.append(rootPassId);
-                    }
+                    if (self.activePasses.isKeyUsed(rootPassId) == false) self.activePasses.insert(rootPassId, rootPassId);
                 }
+            }
+        }
+
+        // Manual Passes (after traversal so they activate without pulling in dependencies)
+        if (rc.FRAME_GRAPH_INSERT_MANUAL_DEPENDENCY_PASSES == false) {
+            for (manuelPasses) |manuelPass| {
+                if (self.activePasses.isKeyUsed(manuelPass) == false) self.activePasses.insert(manuelPass, manuelPass);
             }
         }
 

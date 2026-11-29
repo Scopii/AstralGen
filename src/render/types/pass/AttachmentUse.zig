@@ -1,38 +1,26 @@
 const TextureStringLink = @import("../../../renderGraph/components.zig").TextureStringLink;
 const TextureLink = @import("../../../renderGraph/components.zig").TextureLink;
 const TexId = @import("../../../.configs/idConfig.zig").TexId;
-const Texture = @import("../res/Texture.zig").Texture;
-const vk = @import("../../../.modules/vk.zig").c;
 const vhE = @import("../../help/Enums.zig");
 
+pub fn Attachment(comptime TexTyp: type, comptime ClearTyp: type) type {
+    return struct {
+        tex: TexTyp,
+        stage: vhE.PipeStage,
+        access: vhE.PipeAccess,
+        layout: vhE.ImageLayout,
+        clear: ?ClearTyp,
+
+        pub fn swapTex(self: @This(), newTex: anytype) Attachment(@TypeOf(newTex), ClearTyp) {
+            return .{ .tex = newTex, .stage = self.stage, .access = self.access, .layout = self.layout, .clear = self.clear };
+        }
+    };
+}
+
 pub const ClearColor = struct { R: f32, G: f32, B: f32, A: f32 };
-pub const ClearDepth = struct { depthStencil: vk.VkClearDepthStencilValue };
-pub const ClearValue = union(enum) { color: ClearColor, depth: ClearDepth };
+pub const ColorAttSlot = Attachment(TextureStringLink, ClearColor);
+pub const ColorAttFill = Attachment(TextureLink, ClearColor);
 
-pub const AttachmentFill = struct {
-    texLink: TextureLink,
-    stage: vhE.PipeStage,
-    access: vhE.PipeAccess,
-    layout: vhE.ImageLayout,
-    clear: ?ClearValue,
-};
-
-pub const AttachmentSlot = struct {
-    texLink: TextureStringLink,
-    stage: vhE.PipeStage,
-    access: vhE.PipeAccess,
-    layout: vhE.ImageLayout,
-    clear: ?ClearValue,
-
-    pub fn init(texLink: TextureStringLink, stage: vhE.PipeStage, access: vhE.PipeAccess, clear: ?ClearValue) AttachmentSlot {
-        const layout: vhE.ImageLayout = if (access.isReadOnly() == true) .ReadOnly else .Attachment;
-
-        return .{
-            .texLink = texLink,
-            .stage = stage,
-            .access = access,
-            .layout = layout,
-            .clear = clear,
-        };
-    }
-};
+pub const ClearDepthStencil = struct { depth: ?f32 = null, stencil: ?u32 = null };
+pub const DepthStencilAttSlot = Attachment(TextureStringLink, ClearDepthStencil);
+pub const DepthStencilAttFill = Attachment(TextureLink, ClearDepthStencil);
