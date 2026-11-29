@@ -315,7 +315,6 @@ fn createGPI(alloc: Allocator, gpu: vk.VkPhysicalDevice, family: u32) !struct { 
     try enabledExts.append("VK_EXT_conservative_rasterization");
     try enabledExts.append("VK_KHR_shader_non_semantic_info");
     try enabledExts.append("VK_EXT_vertex_input_dynamic_state");
-    try enabledExts.append("VK_EXT_descriptor_buffer"); // Needed for GPU-AV for some reason
 
     const createInf = vk.VkDeviceCreateInfo{
         .sType = vk.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,

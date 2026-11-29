@@ -156,7 +156,6 @@ pub const WindowSys = struct {
     fn processGuiEvent(windowData: *const WindowData, uiData: *const UiData, windowId: u32, event: *const sdl.SDL_Event) void {
         if (!uiData.initialized or !uiData.contexts.isKeyUsed(windowId)) return;
 
-        // WHAT IS THIS FUNCTION BLOCK FOR? //
         var targetId = windowId;
         if (windowId == 0) { // Global Events pushed to main Window? (Are they actually?)
             if (windowData.mainWindow) |mainWindow| {
@@ -164,7 +163,7 @@ pub const WindowSys = struct {
             } else return;
         }
 
-        const ctx = uiData.contexts.getByKey(windowId);
+        const ctx = uiData.contexts.getByKey(targetId);
         ig.igui_set_current_context(@ptrCast(ctx));
         _ = zgui.backend.processEvent(event);
     }

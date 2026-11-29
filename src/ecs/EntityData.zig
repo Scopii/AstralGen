@@ -7,7 +7,7 @@ const comp = @import("Components.zig");
 const zm = @import("zmath");
 
 pub const EntityData = struct {
-    entityKeyPool: KeyPool(u32, 10_000) = .{},
+    entityKeyPool: KeyPool(u32, rc.ENTITY_MAX) = .{},
 
     transforms: LinkedMap(comp.Transform, rc.ENTITY_MAX, u32, rc.ENTITY_MAX) = .{},
     cameras: LinkedMap(comp.CameraComp, rc.ENTITY_MAX, u32, rc.ENTITY_MAX) = .{},

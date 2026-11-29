@@ -205,7 +205,7 @@ pub const Cmd = struct {
 
             var results: [rc.GPU_TIME_QUERYS * 2]u64 = undefined;
             const flags = vk.VK_QUERY_RESULT_64_BIT; // | vk.VK_QUERY_RESULT_WAIT_BIT
-            try vhF.check(vk.vkGetQueryPoolResults(gpi, qPool, 0, count, @sizeOf(u64) * 128, &results, @sizeOf(u64), flags), "Failed getting Cmd Queries");
+            try vhF.check(vk.vkGetQueryPoolResults(gpi, qPool, 0, count, @sizeOf(@TypeOf(results)), &results, @sizeOf(u64), flags), "Failed getting Cmd Queries");
 
             const frameStartIndex = self.timeQueries.getByIndex(0).startIndex;
             const frameStart = results[frameStartIndex];

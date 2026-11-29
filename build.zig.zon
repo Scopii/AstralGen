@@ -6,24 +6,10 @@
 
     .dependencies = .{
         //Vulkan
-        // .vulkan_headers = .{
-        //     .url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/2e0a6e699e35c9609bde2ca4abb0d380c0378639.tar.gz",
-        //     .hash = "N-V-__8AACJA9gH2PXN1QZ9vF1oi8qUvJMRdX8ZZRTA5lova",
-        // },
         // .vulkan_zig = .{
         //     .url = "https://github.com/Snektron/vulkan-zig/archive/9b4090c852760ce3210562f62ffaf301479c38ba.tar.gz",
         //     .hash = "vulkan-0.0.0-r7Ytx2dUAwDhoUvuIqliqPUbyDZZi0bl_CQIwspUpHs_",
         // },
-        //Multithreading
-        .zjobs = .{
-            .url = "https://github.com/zig-gamedev/zjobs/archive/2c202f7358923004ee57c3de0303da4853255bf2.tar.gz",
-            .hash = "zjobs-0.3.0-dev-59uaZnLQAADzoTY5yTgmOT1rrD86fMTQmPvj4ksZl-XK",
-        },
-        //Pools
-        .zpool = .{
-            .url = "https://github.com/zig-gamedev/zpool/archive/2ebe5b065d19989a0c5b4f06227c524c8404c516.tar.gz",
-            .hash = "zpool-0.11.0-dev-bG692YNDAQAyX1pDZKrJrDmorwVqVNTZbbH-zpoDQO-N",
-        },
         //Game related Math
         .zmath = .{
             .url = "https://github.com/zig-gamedev/zmath/archive/3a5955b2b72cd081563fbb084eff05bffd1e3fbb.tar.gz",
