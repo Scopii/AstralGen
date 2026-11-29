@@ -3,7 +3,7 @@ const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
 
 pub const RenderGraphData = struct {
-    manuelPasses: LinkedIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    manuelPasses: LinkedIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     passLoad: @import("1_PassLoad.zig").PassLoadData = .{},
     outputLoad: @import("2_OutputLoad.zig").OutputLoadData = .{},

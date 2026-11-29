@@ -19,10 +19,10 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const TimelineData = struct {
-    bufTimeline: LinkedIdMap(PassRange, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
+    bufTimeline: LinkedIdMap(PassRange, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
     bufRefs: FixedList(NodeAccess, rc.BUF_MAX * rc.PASS_MAX) = .{},
 
-    texTimeline: LinkedIdMap(PassRange, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    texTimeline: LinkedIdMap(PassRange, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
     texRefs: FixedList(NodeAccess, (rc.TEX_MAX * rc.PASS_MAX) + rc.MAX_WINDOWS * 4) = .{},
 };
 

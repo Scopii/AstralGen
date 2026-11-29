@@ -19,15 +19,15 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const ShareData = struct {
-    sharedBuffers: SimpleIdMap(SharedBuffer, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    sharedTextures: SimpleIdMap(SharedTexture, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    sharedBuffers: SimpleIdMap(SharedBuffer, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    sharedTextures: SimpleIdMap(SharedTexture, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     bufClears: FixedList(struct { bufPassId: BufPassId, passPosition: u16 }, rc.BUF_MAX) = .{},
-    bufClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), 0) = .{},
+    bufClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
 
-    texAttClears: LinkedIdMap(PassId, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    texAttClears: LinkedIdMap(PassId, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
     texClears: FixedList(struct { texPassId: TexPassId, passPosition: u16 }, rc.TEX_MAX) = .{},
-    texClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), 0) = .{},
+    texClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
 };
 
 pub const ShareSys = struct {

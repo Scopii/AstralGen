@@ -37,21 +37,21 @@ pub const RenderAssignerData = struct {
     usedTransientTexes: FixedList(TransientTexture, rc.TEX_MAX) = .{},
 
     // Manuel Storage
-    manualBufs: LinkedIdMap(ManualBuf, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    manualTexes: LinkedIdMap(ManualTex, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    manualBufs: LinkedIdMap(ManualBuf, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    manualTexes: LinkedIdMap(ManualTex, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
-    manualSubBufs: LinkedIdMap(SubResBuffer, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT, 0) = .{},
-    manualSubTexes: LinkedIdMap(SubResTexture, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT, 0) = .{},
+    manualSubBufs: LinkedIdMap(SubResBuffer, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
+    manualSubTexes: LinkedIdMap(SubResTexture, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
     subBufDeletions: FixedList(struct { subBuf: BufId, deletionFrame: u64 }, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
     subTexDeletions: FixedList(struct { subTex: TexId, deletionFrame: u64 }, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
-    bufUpdates: LinkedIdMap(PassBufferUpdate, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    texUpdates: LinkedIdMap(PassTextureUpdate, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    bufUpdates: LinkedIdMap(PassBufferUpdate, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texUpdates: LinkedIdMap(PassTextureUpdate, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     // Collective Storage Assignments
-    bufAssigns: LinkedIdMap(BufId, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    texAssigns: LinkedIdMap(TexId, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    bufAssigns: LinkedIdMap(BufId, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texAssigns: LinkedIdMap(TexId, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     // Requests for Render Resource System
     requests: UnionList(ResRequest, rc.RESOURCE_MAX * rc.MAX_IN_FLIGHT) = .{},

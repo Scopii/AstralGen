@@ -15,10 +15,10 @@ const std = @import("std");
 
 pub const GraphData = struct {
     dependencies: FixedList(Dependancy, rc.PASS_MAX * rc.RESOURCE_MAX) = .{},
-    depDedupMap: SimpleIdMap(Dependancy, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    depDedupMap: SimpleIdMap(Dependancy, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
-    passDepCounters: LinkedIdMap(u16, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
-    graph: SimpleIdMap(GraphNode, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    passDepCounters: LinkedIdMap(u16, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    graph: SimpleIdMap(GraphNode, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 };
 
 pub const GraphSys = struct {

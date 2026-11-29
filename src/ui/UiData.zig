@@ -7,7 +7,7 @@ pub const UiData = struct {
     initialized: bool = false,
     baseContext: ?*anyopaque = null,
     fontAtlas: ?*anyopaque = null,
-    contexts: LinkedMap(*anyopaque, rc.MAX_WINDOWS, u32, rc.MAX_WINDOWS + 32, 0) = .{},
+    contexts: LinkedMap(*anyopaque, rc.MAX_WINDOWS, u32, rc.MAX_WINDOWS + 32) = .{},
 
     uiNodes: UiNodes = .{},
     uiDraws: UiDraws = .{},

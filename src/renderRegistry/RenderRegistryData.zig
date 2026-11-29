@@ -20,15 +20,15 @@ pub const RenderRegistryData = struct {
     bufPassIdMap: std.StringHashMap(BufPassId) = undefined,
     texPassIdMap: std.StringHashMap(TexPassId) = undefined,
 
-    bufNames: LinkedIdMap(String(30, "BUFFER_NAME_EMPTY"), rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    texNames: LinkedIdMap(String(30, "TEXTURE_NAME_EMPTY"), rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    bufNames: LinkedIdMap(String(30, "BUFFER_NAME_EMPTY"), rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texNames: LinkedIdMap(String(30, "TEXTURE_NAME_EMPTY"), rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
-    bufDefinitions: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    texDefinitions: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    bufDefinitions: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texDefinitions: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     passIdMap: std.StringHashMap(PassId) = undefined, // How should do it correctly ??
-    passes: LinkedIdMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
-    passNames: LinkedIdMap(String(30, "PASS_NAME_EMPTY"), rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    passes: LinkedIdMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    passNames: LinkedIdMap(String(30, "PASS_NAME_EMPTY"), rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     pub fn getPassName(self: *const RenderRegistryData, passId: PassId) ![]const u8 {
         if (self.passNames.isKeyUsed(passId) == true) return self.passNames.getConstPtrByKey(passId).get() else return error.PassIdHasNoName;

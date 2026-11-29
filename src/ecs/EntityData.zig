@@ -9,9 +9,9 @@ const zm = @import("zmath");
 pub const EntityData = struct {
     entityKeyPool: KeyPool(u32, 10_000) = .{},
 
-    transforms: LinkedMap(comp.Transform, rc.ENTITY_MAX, u32, rc.ENTITY_MAX, 0) = .{},
-    cameras: LinkedMap(comp.CameraComp, rc.ENTITY_MAX, u32, rc.ENTITY_MAX, 0) = .{},
-    renderables: LinkedMap(comp.RenderableComp, rc.ENTITY_MAX, u32, rc.ENTITY_MAX, 0) = .{},
+    transforms: LinkedMap(comp.Transform, rc.ENTITY_MAX, u32, rc.ENTITY_MAX) = .{},
+    cameras: LinkedMap(comp.CameraComp, rc.ENTITY_MAX, u32, rc.ENTITY_MAX) = .{},
+    renderables: LinkedMap(comp.RenderableComp, rc.ENTITY_MAX, u32, rc.ENTITY_MAX) = .{},
 
     pub fn creatEntityId(self: *EntityData) !EntityId {
         const key = self.entityKeyPool.tryReserveKey() orelse return error.EntityKeyPoolEmpty;

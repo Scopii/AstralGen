@@ -38,11 +38,11 @@ pub const DescriptorMan = struct {
     hostRanges: [DESC_POOL_MAX]vk.VkHostAddressRangeEXT = undefined,
 
     // Buffer Updates
-    bufUpdates: SimpleMap(DescUpdate, rc.BUF_MAX * rc.MAX_IN_FLIGHT, u32, DESC_POOL_MAX, 0) = .{},
+    bufUpdates: SimpleMap(DescUpdate, rc.BUF_MAX * rc.MAX_IN_FLIGHT, u32, DESC_POOL_MAX) = .{},
     devRanges: [rc.BUF_MAX * MAX_IN_FLIGHT]vk.VkDeviceAddressRangeEXT = undefined,
 
     // Image Updates
-    texUpdates: SimpleMap(DescUpdate, rc.TEX_MAX * 2 * MAX_IN_FLIGHT, u32, DESC_POOL_MAX, 0) = .{},
+    texUpdates: SimpleMap(DescUpdate, rc.TEX_MAX * 2 * MAX_IN_FLIGHT, u32, DESC_POOL_MAX) = .{},
     imgViews: [rc.TEX_MAX * 2 * MAX_IN_FLIGHT]vk.VkImageViewCreateInfo = undefined,
     imgDescs: [rc.TEX_MAX * 2 * MAX_IN_FLIGHT]vk.VkImageDescriptorInfoEXT = undefined,
 

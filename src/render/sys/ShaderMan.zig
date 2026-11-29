@@ -10,7 +10,7 @@ const std = @import("std");
 
 pub const ShaderMan = struct {
     gpi: vk.VkDevice,
-    shaders: LinkedMap(Shader, shaderCon.SHADER_MAX, u8, shaderCon.SHADER_MAX, 0) = .{},
+    shaders: LinkedMap(Shader, shaderCon.SHADER_MAX, u8, shaderCon.SHADER_MAX) = .{},
 
     pub fn init(context: *const Context) !ShaderMan {
         return .{ .gpi = context.gpi };

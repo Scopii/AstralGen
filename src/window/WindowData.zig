@@ -6,7 +6,7 @@ const vk = @import("../.modules/vk.zig").c;
 const MAX_WINDOWS = @import("../.configs/renderConfig.zig").MAX_WINDOWS;
 
 pub const WindowData = struct {
-    windows: LinkedMap(Window, MAX_WINDOWS, u32, 32 + MAX_WINDOWS, 0) = .{},
+    windows: LinkedMap(Window, MAX_WINDOWS, u32, 32 + MAX_WINDOWS) = .{},
     activeWindows: FixedList(Window, MAX_WINDOWS) = .{},
     mainWindow: ?*Window = null,
     changedWindows: FixedList(Window, MAX_WINDOWS) = .{},

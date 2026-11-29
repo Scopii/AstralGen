@@ -19,9 +19,9 @@ pub const SwapchainMan = struct {
     gpu: vk.VkPhysicalDevice,
     queueHandle: vk.VkQueue,
     instance: vk.VkInstance,
-    swapchains: LinkedMap(Swapchain, rc.MAX_WINDOWS, u32, 32 + rc.MAX_WINDOWS, 0) = .{},
-    targetIndices: SimpleMap(u32, rc.MAX_WINDOWS, u32, 32 + rc.MAX_WINDOWS, 0) = .{},
-    hiddenSwapchains: LinkedMap(u8, rc.MAX_WINDOWS, u32, 32 + rc.MAX_WINDOWS, 0) = .{},
+    swapchains: LinkedMap(Swapchain, rc.MAX_WINDOWS, u32, 32 + rc.MAX_WINDOWS) = .{},
+    targetIndices: SimpleMap(u32, rc.MAX_WINDOWS, u32, 32 + rc.MAX_WINDOWS) = .{},
+    hiddenSwapchains: LinkedMap(u8, rc.MAX_WINDOWS, u32, 32 + rc.MAX_WINDOWS) = .{},
 
     pub fn init(alloc: Allocator, context: *const Context) !SwapchainMan {
         return .{

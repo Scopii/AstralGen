@@ -14,15 +14,15 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const PassLoadData = struct {
-    bufRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    bufRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     bufRefs: FixedList(BufReference, rc.PASS_MAX * rc.BUF_MAX) = .{},
-    bufDedupMap: SimpleIdMap(BufReference, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
+    bufDedupMap: SimpleIdMap(BufReference, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
 
-    texRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    texRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     texRefs: FixedList(TexReference, rc.PASS_MAX * rc.TEX_MAX) = .{},
-    texDedupMap: SimpleIdMap(TexReference, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    texDedupMap: SimpleIdMap(TexReference, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
-    dependencyRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    dependencyRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     dependencys: FixedList(Dependency, rc.PASS_MAX * 10) = .{}, // 10 is a reasonable guess!
 };
 

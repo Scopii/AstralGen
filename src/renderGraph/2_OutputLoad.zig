@@ -9,7 +9,7 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const OutputLoadData = struct {
-    activePasses: SimpleIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    activePasses: SimpleIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 };
 
 pub const OutputLoadSys = struct {

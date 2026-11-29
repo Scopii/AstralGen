@@ -20,10 +20,10 @@ pub const RenderCompilerData = struct {
     pushData: FixedList(u8, rc.PASS_MAX * 128) = .{}, // Still too small ??
     usedQueries: u8 = 0,
 
-    bufStates: LinkedIdMap(BarrierState, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT, 0) = .{},
-    texStates: LinkedIdMap(TextureState, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT, 0) = .{},
+    bufStates: LinkedIdMap(BarrierState, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
+    texStates: LinkedIdMap(TextureState, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
-    swapchainStates: LinkedIdMap(TextureState, rc.MAX_WINDOWS, WindowId, 32 + rc.MAX_WINDOWS, 0) = .{},
+    swapchainStates: LinkedIdMap(TextureState, rc.MAX_WINDOWS, WindowId, 32 + rc.MAX_WINDOWS) = .{},
     renderedSwapchains: FixedList(WindowId, rc.MAX_WINDOWS) = .{},
 
     mask: BarrierMask = .{},

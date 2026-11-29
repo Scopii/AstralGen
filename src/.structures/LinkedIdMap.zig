@@ -6,23 +6,21 @@ fn FindSmallestIntType(number: usize) type {
     return std.math.IntFittingRange(0, number);
 }
 
-pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Keytype: type, comptime keyMax: u32, comptime keyMin: u32) type {
-    const keyRange = keyMax - keyMin + 1;
+pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Keytype: type, comptime keyMax: u32) type {
+    const keyRange = keyMax + 1;
     const sentinel = keyRange + 1;
     const smallKeyType = FindSmallestIntType(sentinel);
 
     comptime {
         if (keyMax < capacity) @compileError("MapArray: keyMax must be >= size");
-        if (keyMin > keyMax) @compileError("MapArray: keyMax must be > keyMin");
-
         if (keyMax > std.math.maxInt(Keytype.typ())) @compileError("MapArray: keyMax must fit in keyType");
-        if (keyRange < capacity) @compileError("LinkedMap: keyRange (keyMax-keyMin+1) must be >= capacity so smallKeyType can hold indices");
+        if (keyRange < capacity) @compileError("LinkedMap: keyRange (keyMax+1) must be >= capacity so smallKeyType can hold indices");
     }
 
     return struct {
         const Self = @This();
 
-        slotMap: SimpleMap(ItemType, capacity, Keytype, keyMax, keyMin) = .{},
+        slotMap: SimpleMap(ItemType, capacity, Keytype, keyMax) = .{},
         links: [capacity]smallKeyType = .{sentinel} ** capacity,
 
         pub fn upsert(self: *Self, key: Keytype, item: ItemType) void {
@@ -36,15 +34,15 @@ pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Key
         // Functions with Changed logic:
 
         pub fn swap(self: *Self, key1: Keytype, key2: Keytype) void {
-            const castedKey1: smallKeyType = @intCast(key1.val() - keyMin);
-            const castedKey2: smallKeyType = @intCast(key2.val() - keyMin);
+            const castedKey1: smallKeyType = @intCast(key1.val());
+            const castedKey2: smallKeyType = @intCast(key2.val());
             std.debug.assert(self.slotMap.keys[castedKey1] != sentinel);
             std.debug.assert(self.slotMap.keys[castedKey2] != sentinel);
             self.swapIndices(@intCast(self.slotMap.keys[castedKey1]), @intCast(self.slotMap.keys[castedKey2]));
         }
 
         pub fn relink(self: *Self, index: u32, key: Keytype) void {
-            const castedKey: smallKeyType = @intCast(key.val() - keyMin);
+            const castedKey: smallKeyType = @intCast(key.val());
             const oldKey = self.links[index];
 
             if (oldKey != sentinel) self.slotMap.keys[oldKey] = sentinel;
@@ -53,7 +51,7 @@ pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Key
         }
 
         pub fn unlink(self: *Self, key: Keytype) void {
-            const castedKey: smallKeyType = @intCast(key.val() - keyMin);
+            const castedKey: smallKeyType = @intCast(key.val());
             const index = self.slotMap.keys[castedKey];
             if (index == sentinel) return;
             self.unlinkIndex(@intCast(index));
@@ -72,7 +70,7 @@ pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Key
         pub fn insert(self: *Self, key: Keytype, item: ItemType) void {
             const index = self.slotMap.len;
             self.slotMap.insert(key, item);
-            self.links[index] = @intCast(key.val() - keyMin);
+            self.links[index] = @intCast(key.val());
         }
 
         pub fn clear(self: *Self) void {
@@ -96,7 +94,7 @@ pub fn LinkedIdMap(comptime ItemType: type, comptime capacity: u32, comptime Key
 
         pub inline fn getKeyByIndex(self: *const Self, index: u32) Keytype {
             std.debug.assert(self.isLinked(index));
-            return .id(@intCast(self.links[index] + keyMin));
+            return .id(@intCast(self.links[index]));
         }
 
         pub fn swapIndices(self: *Self, index1: u32, index2: u32) void {

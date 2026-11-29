@@ -16,11 +16,11 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const ResourceData = struct {
-    transientBufDescs: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
-    bufDedupMap: SimpleIdMap(void, rc.BUF_MAX, BufPassId, rc.BUF_MAX, 0) = .{},
+    transientBufDescs: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    bufDedupMap: SimpleIdMap(void, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
 
-    transientTexDescs: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
-    texDedupMap: SimpleIdMap(void, rc.TEX_MAX, TexPassId, rc.TEX_MAX, 0) = .{},
+    transientTexDescs: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    texDedupMap: SimpleIdMap(void, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 };
 
 pub const ResourceSys = struct {

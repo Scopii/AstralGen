@@ -17,7 +17,7 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const CompositeData = struct {
-    passExtents: SimpleIdMap(struct { width: u32, height: u32 }, rc.PASS_MAX, PassId, rc.PASS_MAX, 0) = .{},
+    passExtents: SimpleIdMap(struct { width: u32, height: u32 }, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     composites: FixedList(CompositeNode, rc.MAX_WINDOWS * 4) = .{},
 
     compositeGraph: FixedList(GraphCompositeNode, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},

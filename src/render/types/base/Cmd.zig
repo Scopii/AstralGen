@@ -27,7 +27,7 @@ pub const Cmd = struct {
 
     timeQueryPool: ?vk.VkQueryPool = null,
     timeQueryCounter: u8 = 0,
-    timeQueries: SimpleMap(QueryPair, rc.GPU_TIME_QUERYS, u8, rc.GPU_TIME_QUERYS, 0) = .{},
+    timeQueries: SimpleMap(QueryPair, rc.GPU_TIME_QUERYS, u8, rc.GPU_TIME_QUERYS) = .{},
 
     statQueryPool: ?vk.VkQueryPool = null,
     statQueries: FixedList(QueryPair, rc.GPU_STATS_QUERYS) = .{},
