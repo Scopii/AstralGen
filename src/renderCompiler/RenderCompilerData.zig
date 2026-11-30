@@ -16,14 +16,14 @@ const renderNodeCount = rc.PASS_MAX + rc.MAX_PASS_ATTRIBUTES + UI_ESTIMATE;
 pub const RenderCompilerData = struct {
     pub const RenderNodeRing = UnionList(RenderNode, renderNodeCount);
     renderNodes: RenderNodeRing = .{},
-    tempNodes: RenderNodeRing = .{}, // rc.PASS_MAX + rc.MAX_WINDOWS * 4 // rc.PASS_MAX * rc.MAX_PASS_ATTRIBUTES
+    tempNodes: RenderNodeRing = .{},
     pushData: FixedList(u8, rc.PASS_MAX * 128) = .{}, // Still too small ??
     usedQueries: u8 = 0,
 
     bufStates: LinkedIdMap(BarrierState, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
     texStates: LinkedIdMap(TextureState, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
-    swapchainStates: LinkedIdMap(TextureState, rc.MAX_WINDOWS, WindowId, 32 + rc.MAX_WINDOWS) = .{},
+    swapchainStates: LinkedIdMap(TextureState, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOW_KEYSPACE) = .{},
     renderedSwapchains: FixedList(WindowId, rc.MAX_WINDOWS) = .{},
 
     mask: BarrierMask = .{},

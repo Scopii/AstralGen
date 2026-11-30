@@ -217,18 +217,6 @@ pub const PipeAccess = enum(vk.VkAccessFlagBits2) {
         return self.writeOnlyBits() != 0;
     }
 
-    // pub fn isWriteOnly(self: PipeAccess) bool {
-    //     return switch (self) {
-    //         .StorageWrite,
-    //         .ColorAttWrite,
-    //         .DepthStencilWrite,
-    //         .TransferWrite,
-    //         .MemoryWrite,
-    //         => true,
-    //         else => false,
-    //     };
-    // }
-
     pub fn writeOnlyBits(self: PipeAccess) u64 {
         const writeMask: u64 =
             vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |

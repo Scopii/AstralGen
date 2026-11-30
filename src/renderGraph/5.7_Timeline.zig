@@ -1,20 +1,14 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const GraphMemoryNode = @import("../renderGraph/components.zig").GraphMemoryNode;
-const TexReference = @import("../renderGraph/components.zig").TexReference;
-const BufReference = @import("../renderGraph/components.zig").BufReference;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
 const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const NodeAccess = @import("../renderGraph/components.zig").NodeAccess;
 const PassRange = @import("../renderGraph/components.zig").PassRange;
-const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
+const CompositeData = @import("5.2_Composite.zig").CompositeData;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const ResourceData = @import("5.5_Resource.zig").ResourceData;
-const CompositeData = @import("5.2_Composite.zig").CompositeData;
 const PassLoadData = @import("1_PassLoad.zig").PassLoadData;
 const PassId = @import("../.configs/idConfig.zig").PassId;
-const GraphData = @import("5_Graph.zig").GraphData;
 const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
@@ -27,15 +21,7 @@ pub const TimelineData = struct {
 };
 
 pub const TimelineSys = struct {
-    pub fn build(
-        self: *TimelineData,
-        passLoad: *const PassLoadData,
-        _: *const GraphData,
-        resource: *const ResourceData,
-        composite: *const CompositeData,
-        registry: *const RenderRegistryData,
-        debug: bool,
-    ) !void {
+    pub fn build(self: *TimelineData, passLoad: *const PassLoadData, resource: *const ResourceData, composite: *const CompositeData, registry: *const RenderRegistryData, debug: bool) !void {
         self.bufTimeline.clear();
         self.bufRefs.clear();
         self.texTimeline.clear();

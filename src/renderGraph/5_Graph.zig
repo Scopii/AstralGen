@@ -2,7 +2,7 @@ const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").R
 const ResourceVersion = @import("../renderGraph/components.zig").ResourceVersion;
 const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
 const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
-const Dependancy = @import("../renderGraph/components.zig").Dependency;
+const Dependency = @import("../renderGraph/components.zig").Dependency;
 const GraphNode = @import("../renderGraph/components.zig").GraphNode;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const OutputLoadData = @import("2_OutputLoad.zig").OutputLoadData;
@@ -14,8 +14,8 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const GraphData = struct {
-    dependencies: FixedList(Dependancy, rc.PASS_MAX * rc.RESOURCE_MAX) = .{},
-    depDedupMap: SimpleIdMap(Dependancy, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    dependencies: FixedList(Dependency, rc.PASS_MAX * rc.RESOURCE_MAX) = .{},
+    depDedupMap: SimpleIdMap(Dependency, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     passDepCounters: LinkedIdMap(u16, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     graph: SimpleIdMap(GraphNode, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
@@ -34,7 +34,7 @@ pub const GraphSys = struct {
             self.depDedupMap.clear();
             // All Dependency Orderings
             const depRange = passLoad.dependencyRanges.getByKey(activePass);
-            const dependencys = passLoad.dependencys.constSlice()[depRange.first..depRange.last];
+            const dependencys = passLoad.dependencies.constSlice()[depRange.first..depRange.last];
             for (dependencys) |dep| {
                 if (outputLoad.activePasses.isKeyUsed(dep.predecessor) == false) continue; // optional passes filtered
                 if (self.depDedupMap.isKeyUsed(dep.predecessor) == false) self.depDedupMap.insert(dep.predecessor, dep);
@@ -60,7 +60,7 @@ pub const GraphSys = struct {
             try self.dependencies.appendSlice(self.depDedupMap.getConstItems());
         }
 
-        // Fill Passes with Buffer Dependancy Count
+        // Fill Passes with Buffer Dependency Count
         for (self.dependencies.constSlice()) |dep| {
             const curDepCount = if (self.passDepCounters.isKeyUsed(dep.successor)) self.passDepCounters.getByKey(dep.successor) else 0;
             self.passDepCounters.upsert(dep.successor, curDepCount + 1);
@@ -110,7 +110,7 @@ pub const GraphSys = struct {
         const totalCount = outputLoad.activePasses.getLength();
 
         if (orderedCount != totalCount) {
-            std.debug.print("ERROR: 4.0.GraphExtractor: {} of {} passes scheduled! Graph has a cycle\n", .{ orderedCount, totalCount });
+            std.debug.print("ERROR: 5.GraphSys: {} of {} passes scheduled! Graph has a cycle\n", .{ orderedCount, totalCount });
             // Passes in unorderedPasses but not in orderedPasses
             for (outputLoad.activePasses.getConstItems()) |passId| {
                 if (self.graph.isKeyUsed(passId) == false) {

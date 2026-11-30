@@ -240,10 +240,6 @@ fn tryExactTexDesc(texDesc1: *const TexDesc, texDesc2: *const TexDesc) ?TexDesc 
     return if (std.meta.eql(texDesc1.*, texDesc2.*) == true) texDesc1.* else null;
 }
 
-fn greaterPosition(clear1: anytype, clear2: anytype) bool {
-    return clear1.passPosition > clear2.passPosition;
-}
-
 fn tryCompatibleTexDesc(texDesc1: *const TexDesc, texDesc2: *const TexDesc) ?TexDesc {
     var mergedUse = texDesc1.texUse;
     mergedUse.merge(texDesc2.texUse);

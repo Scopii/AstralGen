@@ -46,7 +46,10 @@ pub const WindowSys = struct {
                     const hiddenWindow = windowData.windows.getPtrByKey(windowId.val());
                     hiddenWindow.show();
                     hiddenWindow.setOpacity(1.0);
-                    hiddenWindow.restore();
+
+                    if ((sdl.SDL_GetWindowFlags(hiddenWindow.handle) & sdl.SDL_WINDOW_MINIMIZED) != 0) {
+                        hiddenWindow.restore();
+                    }
                 },
             }
         }
@@ -162,6 +165,8 @@ pub const WindowSys = struct {
                 targetId = mainWindow.id.val();
             } else return;
         }
+
+        if (!uiData.contexts.isKeyValid(targetId) or !uiData.contexts.isKeyUsed(targetId)) return;
 
         const ctx = uiData.contexts.getByKey(targetId);
         ig.igui_set_current_context(@ptrCast(ctx));

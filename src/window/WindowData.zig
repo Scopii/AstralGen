@@ -3,13 +3,13 @@ const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const Window = @import("../window/Window.zig").Window;
 const sdl = @import("../.modules/sdl.zig").c;
 const vk = @import("../.modules/vk.zig").c;
-const MAX_WINDOWS = @import("../.configs/renderConfig.zig").MAX_WINDOWS;
+const rc = @import("../.configs/renderConfig.zig");
 
 pub const WindowData = struct {
-    windows: LinkedMap(Window, MAX_WINDOWS, u32, 32 + MAX_WINDOWS) = .{},
-    activeWindows: FixedList(Window, MAX_WINDOWS) = .{},
+    windows: LinkedMap(Window, rc.MAX_WINDOWS, u32, rc.MAX_WINDOW_KEYSPACE) = .{},
+    activeWindows: FixedList(Window, rc.MAX_WINDOWS) = .{},
     mainWindow: ?*Window = null,
-    changedWindows: FixedList(Window, MAX_WINDOWS) = .{},
+    changedWindows: FixedList(Window, rc.MAX_WINDOWS) = .{},
     openWindows: u8 = 0,
     appExit: bool = false,
     windowProps: sdl.SDL_PropertiesID = 0,

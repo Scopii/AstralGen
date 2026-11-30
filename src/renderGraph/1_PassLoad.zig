@@ -23,7 +23,7 @@ pub const PassLoadData = struct {
     texDedupMap: SimpleIdMap(TexReference, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     dependencyRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
-    dependencys: FixedList(Dependency, rc.PASS_MAX * 10) = .{}, // 10 is a reasonable guess!
+    dependencies: FixedList(Dependency, rc.PASS_MAX * rc.FRAME_GRAPH_PASS_DEPENDENCY_MAX) = .{},
 };
 
 pub const PassLoadSys = struct {
@@ -35,13 +35,13 @@ pub const PassLoadSys = struct {
         self.texRefs.clear();
 
         self.dependencyRanges.clear();
-        self.dependencys.clear();
+        self.dependencies.clear();
 
         for (registry.passes.getConstItems(), 0..) |passDef, i| {
             const passId = registry.passes.getKeyByIndex(@intCast(i));
             const texStart = self.texRefs.len;
             const bufStart = self.bufRefs.len;
-            const depStart = self.dependencys.len;
+            const depStart = self.dependencies.len;
 
             self.bufDedupMap.clear();
             self.texDedupMap.clear();
@@ -51,11 +51,11 @@ pub const PassLoadSys = struct {
                     .vertexAttribute, .renderState, .shaderInf => {},
 
                     .passLink => |passDep| {
-                        try self.dependencys.append(Dependency{ .predecessor = passDep, .successor = passId });
+                        try self.dependencies.append(Dependency{ .predecessor = passDep, .successor = passId });
                     },
 
                     inline .texLink, .bufLink => |texLink| {
-                        if (texLink.from) |rootPass| try self.dependencys.append(Dependency{ .predecessor = rootPass, .successor = passId });
+                        if (texLink.from) |rootPass| try self.dependencies.append(Dependency{ .predecessor = rootPass, .successor = passId });
                     },
 
                     inline .vertexBuffer, .indexBuffer, .bufSlot => |bufSlot| {
@@ -123,7 +123,7 @@ pub const PassLoadSys = struct {
             self.texRanges.upsert(passId, .{ .first = @intCast(texStart), .last = @intCast(self.texRefs.len) });
             self.bufRanges.upsert(passId, .{ .first = @intCast(bufStart), .last = @intCast(self.bufRefs.len) });
 
-            self.dependencyRanges.upsert(passId, .{ .first = @intCast(depStart), .last = @intCast(self.dependencys.len) });
+            self.dependencyRanges.upsert(passId, .{ .first = @intCast(depStart), .last = @intCast(self.dependencies.len) });
         }
 
         // Debug Output
@@ -149,7 +149,7 @@ pub const PassLoadSys = struct {
                     std.debug.print("    -> Tex ( .name = {s}, .from = {s} )\n", .{ texName, rootPassName });
                 }
 
-                for (self.dependencys.constSlice()[depRange.first..depRange.last]) |dep| {
+                for (self.dependencies.constSlice()[depRange.first..depRange.last]) |dep| {
                     const predName = try registry.getPassName(dep.predecessor);
                     const succName = try registry.getPassName(dep.successor);
                     std.debug.print("    -> ORDER ONLY ( .predecessor = {s}, .successor = {s} )\n", .{ predName, succName });

@@ -1,7 +1,7 @@
 const ShaderInf = @import("../shader/ShaderInf.zig").ShaderInf;
 
 // Shader Compilation
-pub const SHADER_HOTLOAD = true;
+pub const SHADER_HOTLOAD = false;
 pub const SHADER_STARTUP_COMPILATION = true;
 pub const SHADER_MAX = 64;
 // Paths

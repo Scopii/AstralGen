@@ -237,7 +237,7 @@ pub const App = struct {
     }
 
     pub fn setupResources(self: *App) !void {
-        try RenderGraphSys.activateManuelPass(&self.data.renderGraph, &self.data.renderRegistry, "QuantComp");
+        try RenderGraphSys.activateManualPass(&self.data.renderGraph, &self.data.renderRegistry, "QuantComp");
 
         try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);
 
@@ -344,7 +344,6 @@ pub const App = struct {
                     &self.data.renderRegistry,
                     &self.assignerQueue,
                     &self.rendererQueue,
-                    self.memoryMan,
                     &self.data.input,
                 );
 

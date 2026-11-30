@@ -1,8 +1,7 @@
-pub const PassTextureUpdate = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerEvent.PassTextureUpdate;
-pub const PassBufferUpdate = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerEvent.PassBufferUpdate;
+const PassTextureUpdate = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerEvent.PassTextureUpdate;
+const PassBufferUpdate = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerEvent.PassBufferUpdate;
 const TransientTexture = @import("../renderGraph/components.zig").TransientTexture;
 const TransientBuffer = @import("../renderGraph/components.zig").TransientBuffer;
-const UiNodeFill = @import("../render/types/pass/RenderNode.zig").UiNodeFill;
 const SubResTexture = @import("../renderGraph/components.zig").SubResTexture;
 const SubResBuffer = @import("../renderGraph/components.zig").SubResBuffer;
 const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
@@ -12,14 +11,11 @@ const ManualTex = @import("../renderGraph/components.zig").ManualTex;
 const UnionList = @import("../.structures/UnionList.zig").UnionList;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const RingList = @import("../.structures/RingList.zig").RingList;
-const TexInf = @import("../render/types/res/Texture.zig").TexInf;
-const BufInf = @import("../render/types/res/Buffer.zig").BufInf;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
-const UiDrawFill = UiNodeFill.UiDrawFill;
 const rc = @import("../.configs/renderConfig.zig");
 
 pub const RenderAssignerData = struct {

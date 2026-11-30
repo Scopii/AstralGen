@@ -34,6 +34,11 @@ pub const Swapchain = struct {
             desired = caps.minImageCount;
         }
 
+        // const fseInfo = vk.VkSurfaceFullScreenExclusiveInfoEXT{ // For Blackscreen Fullscreen Fix
+        //     .sType = vk.VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT,
+        //     .fullScreenExclusive = vk.VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT,
+        // };
+
         const swapchainInf = vk.VkSwapchainCreateInfoKHR{
             .sType = vk.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
             .surface = surface,
@@ -51,6 +56,7 @@ pub const Swapchain = struct {
             .presentMode = mode,
             .clipped = vk.VK_TRUE,
             .oldSwapchain = if (oldHandle != null) oldHandle.? else null,
+            // .pNext = &fseInfo,
         };
         var handle: vk.VkSwapchainKHR = undefined;
         try vhF.check(vk.vkCreateSwapchainKHR(gpi, &swapchainInf, null, &handle), "Could not create Swapchain Handle");

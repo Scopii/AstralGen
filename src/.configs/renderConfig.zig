@@ -10,8 +10,8 @@ pub const ENTITY_COUNT = 30;
 pub const ENTITY_MAX = 512;
 
 // Vulkan Validation Layers
-pub const VALIDATION = true;
-pub const GPU_VALIDATION = true;
+pub const VALIDATION = false;
+pub const GPU_VALIDATION = false;
 pub const BEST_PRACTICES = false;
 pub const ROBUST_VALIDATION = false;
 
@@ -47,6 +47,7 @@ pub const PASS_MAX = 128;
 pub const MAX_PASS_ATTRIBUTES = 80;
 pub const PASS_EXTRACTION_DEBUG = false;
 
+pub const FRAME_GRAPH_PASS_DEPENDENCY_MAX = 10; // 10 is a reasonable guess!
 pub const FRAME_GRAPH_DEBUG = false;
 pub const FRAME_GRAPH_TIMERS = false;
 pub const FRAME_GRAPH_SORT_DEBUG = false;
@@ -80,7 +81,11 @@ pub const MAX_IN_FLIGHT: u16 = 2; // (Frames)
 pub const DESIRED_SWAPCHAIN_IMAGES: u8 = 3;
 pub const DISPLAY_MODE = vk.VK_PRESENT_MODE_IMMEDIATE_KHR; //vk.VK_PRESENT_MODE_IMMEDIATE_KHR
 pub const MAX_WINDOWS = 8; // Shouldnt be too large!
+pub const MAX_WINDOW_KEYSPACE = MAX_WINDOWS + 32; // Leniency for higher SDL Keys
 pub const COMPOSITE_TEX_STRETCH = false;
+pub const COMPOSITE_COUNT_PER_WINDOW = 4;
+pub const COMPOSITE_COUNT_TOTAL = MAX_WINDOWS * COMPOSITE_COUNT_PER_WINDOW;
+pub const VIEWPORT_COUNT_PER_WINDOW = 4;
 pub const INITIAL_SWAPCHAIN_COLOR: ClearColor = .{ .R = 0.0, .G = 0.0, .B = 0.1, .A = 1.0 };
 
 // Resource Information

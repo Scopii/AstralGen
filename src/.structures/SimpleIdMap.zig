@@ -119,7 +119,7 @@ pub fn SimpleIdMap(comptime ItemType: type, comptime capacity: u32, comptime key
             return self.items[0..self.len];
         }
 
-        pub inline fn getKeyMax(_: *const Self) keyType {
+        pub inline fn getKeyMax(_: *const Self) u32 {
             return keyMax;
         }
 
