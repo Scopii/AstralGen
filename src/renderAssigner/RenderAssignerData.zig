@@ -30,8 +30,8 @@ pub const RenderAssignerData = struct {
     texIdPool: KeyPool(u16, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
     // Transient Storage
-    unusedTransientBufs: FixedList(TransientBuffer, rc.BUF_MAX) = .{},
-    unusedTransientTexes: FixedList(TransientTexture, rc.TEX_MAX) = .{},
+    unusedTransientBufs: FixedList(TransientBuffer, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
+    unusedTransientTexes: FixedList(TransientTexture, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
     usedTransientBufs: FixedList(TransientBuffer, rc.BUF_MAX) = .{},
     usedTransientTexes: FixedList(TransientTexture, rc.TEX_MAX) = .{},

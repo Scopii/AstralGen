@@ -237,8 +237,8 @@ pub const RenderAssignerSys = struct {
         const share = &renderGraph.share;
         const lifetime = &renderGraph.lifetime;
 
-        self.unusedTransientBufs.appendSliceAssumeCapacity(self.usedTransientBufs.constSlice());
-        self.unusedTransientTexes.appendSliceAssumeCapacity(self.usedTransientTexes.constSlice());
+        try self.unusedTransientBufs.appendSlice(self.usedTransientBufs.constSlice());
+        try self.unusedTransientTexes.appendSlice(self.usedTransientTexes.constSlice());
 
         self.usedTransientBufs.clear();
         self.usedTransientTexes.clear();

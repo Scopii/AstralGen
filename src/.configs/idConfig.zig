@@ -10,8 +10,8 @@ pub const ViewportId = Id(u8, .ViewportId, rc.MAX_WINDOWS * 4);
 
 pub const ShaderId = Id(u8, .ShaderId, sc.SHADER_MAX);
 
-pub const TexId = Id(u16, .TexId, rc.TEX_MAX);
-pub const BufId = Id(u16, .BufId, rc.BUF_MAX);
+pub const TexId = Id(u16, .TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT);
+pub const BufId = Id(u16, .BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT);
 
 pub const PassId = Id(u16, .PassId, rc.PASS_MAX);
 pub const BufPassId = Id(u16, .BufPassId, rc.BUF_MAX);

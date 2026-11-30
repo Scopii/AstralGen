@@ -294,7 +294,7 @@ pub const App = struct {
             US_WAITED += delta;
 
             if (US_WAITED >= US_PER_FRAME) {
-                US_WAITED -= US_PER_FRAME;
+                US_WAITED = @min(US_WAITED - US_PER_FRAME, US_PER_FRAME);
 
                 if (sc.SHADER_HOTLOAD == true) try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);
 

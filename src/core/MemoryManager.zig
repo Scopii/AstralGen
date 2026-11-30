@@ -39,6 +39,6 @@ pub const MemoryManager = struct {
     }
 
     pub fn resetArena(self: *MemoryManager) void {
-        _ = self.arena.reset(.free_all);
+        _ = self.arena.reset(.retain_capacity);
     }
 };

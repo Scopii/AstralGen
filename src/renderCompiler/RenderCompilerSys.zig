@@ -125,7 +125,7 @@ pub const RenderCompilerSys = struct {
         for (0..self.swapchainStates.getLength()) |i| {
             const windowId = self.swapchainStates.getKeyByIndex(@intCast(i));
             try self.renderedSwapchains.append(windowId);
-            _ = try swapchainBarrier(self, windowId, .BotOfPipe, .None, .PresentSrc);
+            _ = try swapchainBarrier(self, windowId, .None, .None, .PresentSrc);
         }
         try endTimer(self, timerId);
     }
