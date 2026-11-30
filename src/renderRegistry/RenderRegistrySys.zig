@@ -42,28 +42,28 @@ pub const RenderRegistrySys = struct {
         self.texPassIdMap.deinit();
     }
 
-    pub fn addPassDefinition(registry: *RenderRegistryData, passDef: PassDefinition) !void {
+    pub fn addPassDefinition(self: *RenderRegistryData, passDef: PassDefinition) !void {
         try passDef.validate();
         const passName = passDef.name.get();
 
-        if (registry.passIdMap.contains(passName) == true) {
+        if (self.passIdMap.contains(passName) == true) {
             std.debug.print("ERROR: Pass Definition ({s}) already Exists\n", .{passName});
             return error.PassNameAlreadyExists;
         }
-        const passId: PassId = .id(registry.passPool.tryReserveKey() orelse return error.noFreePassId);
+        const passId: PassId = .id(self.passPool.tryReserveKey() orelse return error.noFreePassId);
 
         var pass: Pass = .{
             .name = passDef.name,
             .renderScaling = passDef.renderScaling,
-            .outputTex = if (passDef.outputTex) |outputTex| try registry.getTexturePassId(outputTex) else null,
+            .outputTex = if (passDef.outputTex) |outputTex| try self.getTexturePassId(outputTex) else null,
             .execution = switch (passDef.execution) {
                 .compute => |comp| PassExecutionFill{ .compute = comp },
                 .computeIndirect => |compIndirect| PassExecutionFill{
-                    .computeIndirect = .{ .indirectBuf = try registry.getBufferPassId(compIndirect.indirectBuf), .indirectBufOffset = compIndirect.indirectBufOffset },
+                    .computeIndirect = .{ .indirectBuf = try self.getBufferPassId(compIndirect.indirectBuf), .indirectBufOffset = compIndirect.indirectBufOffset },
                 },
                 .taskOrMesh => |taskOrMesh| PassExecutionFill{ .taskOrMesh = taskOrMesh },
                 .taskOrMeshIndirect => |taskOrMeshExec| PassExecutionFill{
-                    .taskOrMeshIndirect = .{ .indirectBufId = try registry.getBufferPassId(taskOrMeshExec.indirectBuf), .bufOffset = taskOrMeshExec.bufOffset },
+                    .taskOrMeshIndirect = .{ .indirectBufId = try self.getBufferPassId(taskOrMeshExec.indirectBuf), .bufOffset = taskOrMeshExec.bufOffset },
                 },
                 .vertex => |vertex| PassExecutionFill{ .vertex = vertex },
                 .vertexIndexed => |vertexIndexed| PassExecutionFill{ .vertexIndexed = vertexIndexed },
@@ -78,45 +78,45 @@ pub const RenderRegistrySys = struct {
 
                 .renderState => |renderState| .{ .renderState = renderState },
 
-                .passLink => |passLink| .{ .passLink = try registry.getPassId(passLink.predecessor) },
+                .passLink => |passLink| .{ .passLink = try self.getPassId(passLink.predecessor) },
 
-                .bufLink => |bufLink| .{ .bufLink = .{ .in = try registry.getBufferPassId(bufLink.in), .from = if (bufLink.from) |from| try registry.getPassId(from) else null } },
+                .bufLink => |bufLink| .{ .bufLink = .{ .in = try self.getBufferPassId(bufLink.in), .from = if (bufLink.from) |from| try self.getPassId(from) else null } },
 
-                .texLink => |texLink| .{ .texLink = .{ .in = try registry.getTexturePassId(texLink.in), .from = if (texLink.from) |from| try registry.getPassId(from) else null } },
+                .texLink => |texLink| .{ .texLink = .{ .in = try self.getTexturePassId(texLink.in), .from = if (texLink.from) |from| try self.getPassId(from) else null } },
 
                 .indexBuffer => |indexBuf| .{
-                    .indexBuffer = indexBuf.swapBuf(BufferLink{ .in = try registry.getBufferPassId(indexBuf.buf.in), .from = if (indexBuf.buf.from) |from| try registry.getPassId(from) else null }),
+                    .indexBuffer = indexBuf.swapBuf(BufferLink{ .in = try self.getBufferPassId(indexBuf.buf.in), .from = if (indexBuf.buf.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .vertexBuffer => |vertBuf| .{
-                    .vertexBuffer = vertBuf.swapBuf(BufferLink{ .in = try registry.getBufferPassId(vertBuf.buf.in), .from = if (vertBuf.buf.from) |from| try registry.getPassId(from) else null }),
+                    .vertexBuffer = vertBuf.swapBuf(BufferLink{ .in = try self.getBufferPassId(vertBuf.buf.in), .from = if (vertBuf.buf.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .bufSlot => |bufSlot| .{
-                    .bufSlot = bufSlot.swapBuf(BufferLink{ .in = try registry.getBufferPassId(bufSlot.buf.in), .from = if (bufSlot.buf.from) |from| try registry.getPassId(from) else null }),
+                    .bufSlot = bufSlot.swapBuf(BufferLink{ .in = try self.getBufferPassId(bufSlot.buf.in), .from = if (bufSlot.buf.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .texSlot => |texSlot| .{
-                    .texSlot = texSlot.swapTex(TextureLink{ .in = try registry.getTexturePassId(texSlot.tex.in), .from = if (texSlot.tex.from) |from| try registry.getPassId(from) else null }),
+                    .texSlot = texSlot.swapTex(TextureLink{ .in = try self.getTexturePassId(texSlot.tex.in), .from = if (texSlot.tex.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .colorAtt => |att| .{
-                    .colorAtt = att.swapTex(TextureLink{ .in = try registry.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try registry.getPassId(from) else null }),
+                    .colorAtt = att.swapTex(TextureLink{ .in = try self.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .depthStencilAtt => |att| .{
-                    .depthStencilAtt = att.swapTex(TextureLink{ .in = try registry.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try registry.getPassId(from) else null }),
+                    .depthStencilAtt = att.swapTex(TextureLink{ .in = try self.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try self.getPassId(from) else null }),
                 },
             };
 
             try pass.passProperties.append(newProperty);
         }
 
-        registry.passes.upsert(passId, pass);
-        registry.passNames.upsert(passId, try .string(passName));
+        self.passes.upsert(passId, pass);
+        const persistentNameSlot = &self.passNames[passId.val()];
+        persistentNameSlot.* = try .string(passName);
 
-        const persistentName = registry.passNames.getConstPtrByKey(passId).get();
-        registry.passIdMap.putAssumeCapacity(persistentName, passId);
+        self.passIdMap.putAssumeCapacity(persistentNameSlot.get(), passId);
     }
 
     pub fn removePassDefinition(registry: *RenderRegistryData, name: []const u8) void {
@@ -136,10 +136,11 @@ pub const RenderRegistrySys = struct {
         const texPassId: TexPassId = .id(registry.texPool.tryReserveKey() orelse return error.noFreeTexPassId);
 
         registry.texDefinitions.upsert(texPassId, newTexDesc);
-        registry.texNames.upsert(texPassId, try .string(newName));
 
-        const persistentName = registry.texNames.getConstPtrByKey(texPassId).get();
-        registry.texPassIdMap.putAssumeCapacity(persistentName, texPassId);
+        const persistentNameSlot = &registry.texNames[texPassId.val()];
+        persistentNameSlot.* = try .string(newName);
+
+        registry.texPassIdMap.putAssumeCapacity(persistentNameSlot.get(), texPassId);
     }
 
     pub fn removeTextureDefinitionByString(registry: *RenderRegistryData, name: []const u8) void {
@@ -159,10 +160,11 @@ pub const RenderRegistrySys = struct {
         const bufPassId: BufPassId = .id(registry.bufPool.tryReserveKey() orelse return error.noFreeBufPassId);
 
         registry.bufDefinitions.upsert(bufPassId, newBufDesc);
-        registry.bufNames.upsert(bufPassId, try .string(newName));
 
-        const persistentName = registry.bufNames.getConstPtrByKey(bufPassId).get();
-        registry.bufPassIdMap.putAssumeCapacity(persistentName, bufPassId);
+        const persistentNameSlot = &registry.bufNames[bufPassId.val()];
+        persistentNameSlot.* = try .string(newName);
+
+        registry.bufPassIdMap.putAssumeCapacity(persistentNameSlot.get(), bufPassId);
     }
 
     pub fn removeBufferDefinition(registry: *RenderRegistryData, name: []const u8) void {

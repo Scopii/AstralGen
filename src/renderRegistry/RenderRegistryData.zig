@@ -20,18 +20,18 @@ pub const RenderRegistryData = struct {
     bufPassIdMap: std.StringHashMap(BufPassId) = undefined,
     texPassIdMap: std.StringHashMap(TexPassId) = undefined,
 
-    bufNames: LinkedIdMap(String(30, "BUFFER_NAME_EMPTY"), rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
-    texNames: LinkedIdMap(String(30, "TEXTURE_NAME_EMPTY"), rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    bufNames: [rc.BUF_MAX]String(30, "BUFFER_NAME_EMPTY") = @splat(.{}),
+    texNames: [rc.TEX_MAX]String(30, "TEXTURE_NAME_EMPTY") = @splat(.{}),
 
     bufDefinitions: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
     texDefinitions: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     passIdMap: std.StringHashMap(PassId) = undefined, // How should do it correctly ??
     passes: LinkedIdMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
-    passNames: LinkedIdMap(String(30, "PASS_NAME_EMPTY"), rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    passNames: [rc.PASS_MAX]String(30, "PASS_NAME_EMPTY") = @splat(.{}),
 
     pub fn getPassName(self: *const RenderRegistryData, passId: PassId) ![]const u8 {
-        if (self.passNames.isKeyUsed(passId) == true) return self.passNames.getConstPtrByKey(passId).get() else return error.PassIdHasNoName;
+        return self.passNames[passId.val()].get();
     }
 
     pub fn getPassId(self: *const RenderRegistryData, passName: []const u8) !PassId {
@@ -65,11 +65,11 @@ pub const RenderRegistryData = struct {
     }
 
     pub fn getBufferName(self: *const RenderRegistryData, bufPassId: BufPassId) ![]const u8 {
-        if (self.bufNames.isKeyUsed(bufPassId) == true) return self.bufNames.getConstPtrByKey(bufPassId).get() else return error.BufPassIdHasNoName;
+        return self.bufNames[bufPassId.val()].get();
     }
 
     pub fn getTextureName(self: *const RenderRegistryData, texPassId: TexPassId) ![]const u8 {
-        if (self.texNames.isKeyUsed(texPassId) == true) return self.texNames.getConstPtrByKey(texPassId).get() else return error.TexPassIdHasNoName;
+        return self.texNames[texPassId.val()].get();
     }
 
     pub fn getBufferDefinition(self: *const RenderRegistryData, bufPassId: BufPassId) !BufDesc {

@@ -11,6 +11,7 @@ const KeyEvent = @import("../input/InputSys.zig").KeyEvent;
 const InputSys = @import("../input/InputSys.zig").InputSys;
 const WindowData = @import("WindowData.zig").WindowData;
 const Window = @import("../window/Window.zig").Window;
+const UiData = @import("../ui/UiData.zig").UiData;
 const ig = @cImport(@cInclude("imgui_ctx.h"));
 const sdl = @import("../.modules/sdl.zig").c;
 const vk = @import("../.modules/vk.zig").c;
@@ -153,8 +154,6 @@ pub const WindowSys = struct {
             }
         }
     }
-
-    const UiData = @import("../ui/UiData.zig").UiData;
 
     fn processGuiEvent(windowData: *const WindowData, uiData: *const UiData, windowId: u32, event: *const sdl.SDL_Event) void {
         if (!uiData.initialized or !uiData.contexts.isKeyUsed(windowId)) return;

@@ -64,7 +64,6 @@ pub const App = struct {
         var data: EngineData = .{};
 
         try RenderRegistrySys.init(&data.renderRegistry, memoryMan.getAllocator());
-        try RenderRegistrySys.setupDefinitions(&data.renderRegistry);
 
         WindowSys.init(&data.window) catch |err| {
             std.debug.print("Astral App Error WindowManager could not launch, Err {}\n", .{err});
@@ -105,6 +104,8 @@ pub const App = struct {
     }
 
     pub fn setupEntitys(self: *App) !void {
+        try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
+
         try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);
 
         for (0..rc.ENTITY_COUNT) |_| _ = try self.data.entityData.createRandomRenderEntity(&self.rng);
