@@ -6,6 +6,7 @@ const vk = @import("../.modules/vk.zig").c;
 const rc = @import("../.configs/renderConfig.zig");
 
 pub const WindowData = struct {
+    updateCounter: u64 = 0,
     windows: LinkedMap(Window, rc.MAX_WINDOWS, u32, rc.MAX_WINDOW_KEYSPACE) = .{},
     activeWindows: FixedList(Window, rc.MAX_WINDOWS) = .{},
     mainWindow: ?*Window = null,

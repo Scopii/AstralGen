@@ -31,9 +31,9 @@ pub const RenderAssignerSys = struct {
         rendererQueue: *RendererQueue,
         inputData: *const InputData,
     ) !void {
-        // Mark SubResource Updates
+
         self.requests.clear();
-        // Resets
+
         self.bufAssigns.clear();
         self.texAssigns.clear();
 

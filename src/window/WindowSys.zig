@@ -20,7 +20,7 @@ const std = @import("std");
 const SDL_KEY_MAX = @import("../input/InputData.zig").InputData.SDL_KEY_MAX;
 
 pub const WindowSys = struct {
-    pub fn init(windowState: *WindowData) !void {
+    pub fn init(self: *WindowData) !void {
         if (sdl.SDL_Init(sdl.SDL_INIT_VIDEO) != true) {
             std.log.err("SDL_Init failed: {s}\n", .{sdl.SDL_GetError()});
             return error.SdlInitFailed;
@@ -31,20 +31,20 @@ pub const WindowSys = struct {
             std.log.err("SDL_CreateProperties failed: {s}\n", .{sdl.SDL_GetError()});
             return error.WindowInitFailed;
         }
-        windowState.windowProps = windowProps;
+        self.windowProps = windowProps;
     }
 
-    pub fn deinit(windowData: *WindowData) void {
-        for (windowData.windows.getItems()) |*win| win.deinit();
-        sdl.SDL_DestroyProperties(windowData.windowProps);
+    pub fn deinit(self: *WindowData) void {
+        for (self.windows.getItems()) |*win| win.deinit();
+        sdl.SDL_DestroyProperties(self.windowProps);
         sdl.SDL_Quit();
     }
 
-    pub fn showPresentedWindows(windowData: *WindowData, rendererOutQueue: *RendererOutQueue) void {
+    pub fn showPresentedWindows(self: *WindowData, rendererOutQueue: *RendererOutQueue) void {
         for (rendererOutQueue.get()) |event| {
             switch (event) {
                 .framePresentedForWindow => |windowId| {
-                    const hiddenWindow = windowData.windows.getPtrByKey(windowId.val());
+                    const hiddenWindow = self.windows.getPtrByKey(windowId.val());
                     hiddenWindow.show();
                     hiddenWindow.setOpacity(1.0);
 
@@ -57,34 +57,34 @@ pub const WindowSys = struct {
         rendererOutQueue.clear();
     }
 
-    pub fn update(windowData: *WindowData, inputData: *const InputData, windowQueue: *WindowQueue, rendererQueue: *RendererQueue) !void {
+    pub fn update(self: *WindowData, inputData: *const InputData, windowQueue: *WindowQueue, rendererQueue: *RendererQueue) !void {
         for (windowQueue.get()) |windowEvent| {
             switch (windowEvent) {
-                .addWindow => |inf| try addWindow(windowData, inf.title.getCString(), inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds.constSlice()),
+                .addWindow => |inf| try addWindow(self, inf.title.getCString(), inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds.constSlice()),
             }
         }
         windowQueue.clear();
 
-        try if (inputData.toggleFullscreen) toggleMainFullscreen(windowData);
-        if (inputData.toggleImgui) toogleUiMode(windowData);
+        try if (inputData.toggleFullscreen) toggleMainFullscreen(self);
+        if (inputData.toggleImgui) toogleUiMode(self);
 
-        const changedWindows = getChangedWindows(windowData);
+        const changedWindows = getChangedWindows(self);
         for (changedWindows) |changedWindow| {
             try rendererQueue.append(.{ .updateWindowState = changedWindow });
         }
 
-        cleanupChangesWindows(windowData);
+        cleanupChangesWindows(self);
     }
 
-    pub fn updateActiveWindows(windowData: *WindowData) !void {
-        windowData.activeWindows.clear();
-        for (windowData.windows.getConstItems()) |*window| {
-            if (window.state == .active) try windowData.activeWindows.append(window.*);
+    pub fn updateActiveWindows(self: *WindowData) !void {
+        self.activeWindows.clear();
+        for (self.windows.getConstItems()) |*window| {
+            if (window.state == .active) try self.activeWindows.append(window.*);
         }
     }
 
-    fn addWindow(windowData: *WindowData, title: [:0]const u8, w: c_int, h: c_int, x: c_int, y: c_int, resize: bool, viewIds: []const ViewportId) !void {
-        const props = windowData.windowProps;
+    fn addWindow(self: *WindowData, title: [:0]const u8, w: c_int, h: c_int, x: c_int, y: c_int, resize: bool, viewIds: []const ViewportId) !void {
+        const props = self.windowProps;
         const flags = sdl.SDL_WINDOW_VULKAN | sdl.SDL_WINDOW_RESIZABLE | sdl.SDL_WINDOW_HIDDEN | sdl.SDL_WINDOW_TRANSPARENT; // | sdl.SDL_WINDOW_BORDERLESS
         _ = sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, @intCast(flags));
         _ = sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_X_NUMBER, @intCast(x));
@@ -98,69 +98,71 @@ pub const WindowSys = struct {
 
         // window.setRelativeMouseMode(false);
         const windowIdVal = window.id.val();
-        windowData.windows.upsert(windowIdVal, window);
+        self.windows.upsert(windowIdVal, window);
 
-        try windowData.changedWindows.append(windowData.windows.getByKey(windowIdVal));
-        windowData.openWindows += 1;
-        windowData.mainWindow = windowData.windows.getPtrByKey(windowIdVal);
+        try self.changedWindows.append(self.windows.getByKey(windowIdVal));
+        self.openWindows += 1;
+        self.mainWindow = self.windows.getPtrByKey(windowIdVal);
         std.debug.print("Window ID {} created\n", .{windowIdVal});
+
+        self.updateCounter += 1;
     }
 
     pub fn showErrorBox(title: [:0]const u8, message: [:0]const u8) void {
         _ = sdl.SDL_ShowSimpleMessageBox(sdl.SDL_MESSAGEBOX_ERROR, title.ptr, message.ptr, null);
     }
 
-    fn getChangedWindows(windowData: *WindowData) []Window {
-        return windowData.changedWindows.slice();
+    fn getChangedWindows(self: *WindowData) []Window {
+        return self.changedWindows.slice();
     }
 
-    fn cleanupChangesWindows(windowData: *WindowData) void {
-        for (windowData.changedWindows.slice()) |tempWindow| {
-            const actualWindow = windowData.windows.getPtrByKey(tempWindow.id.val());
+    fn cleanupChangesWindows(self: *WindowData) void {
+        for (self.changedWindows.slice()) |tempWindow| {
+            const actualWindow = self.windows.getPtrByKey(tempWindow.id.val());
 
             switch (tempWindow.state) {
-                .needDelete => destroyWindow(windowData, actualWindow.id),
+                .needDelete => destroyWindow(self, actualWindow.id),
                 .needUpdate, .needCreation => actualWindow.state = .active,
                 .needActive => actualWindow.state = .active,
                 .needInactive => actualWindow.state = .inactive,
                 else => std.debug.print("WindowManager: Window {} State {s} should not need cleanup\n", .{ tempWindow.id.val(), @tagName(tempWindow.state) }),
             }
         }
-        windowData.changedWindows.clear();
+        self.changedWindows.clear();
     }
 
-    fn toogleUiMode(windowData: *WindowData) void {
-        if (windowData.uiActive == true) windowData.uiActive = false else windowData.uiActive = true;
-        if (windowData.mainWindow) |window| window.setRelativeMouseMode(!windowData.uiActive);
-        std.debug.print("WindowSys: UI Toggle {}\n", .{windowData.uiActive});
+    fn toogleUiMode(self: *WindowData) void {
+        if (self.uiActive == true) self.uiActive = false else self.uiActive = true;
+        if (self.mainWindow) |window| window.setRelativeMouseMode(!self.uiActive);
+        std.debug.print("WindowSys: UI Toggle {}\n", .{self.uiActive});
     }
 
-    pub fn pollEvents(windowData: *WindowData, uiData: *const UiData, inputQueue: *InputQueue) !void {
+    pub fn pollEvents(self: *WindowData, uiData: *const UiData, inputQueue: *InputQueue) !void {
         var event: sdl.SDL_Event = undefined;
 
-        if (windowData.openWindows == 0) {
+        if (self.openWindows == 0) {
             if (sdl.SDL_WaitEvent(&event)) { // On pause wait for an event and process
-                try processEvent(windowData, inputQueue, &event);
-                if (windowData.uiActive == true) processGuiEvent(windowData, uiData, getEventWindowId(&event), &event);
+                try processEvent(self, inputQueue, &event);
+                if (self.uiActive == true) processGuiEvent(self, uiData, getEventWindowId(&event), &event);
             }
             while (sdl.SDL_PollEvent(&event)) { // drain remaining events
-                try processEvent(windowData, inputQueue, &event);
-                if (windowData.uiActive == true) processGuiEvent(windowData, uiData, getEventWindowId(&event), &event);
+                try processEvent(self, inputQueue, &event);
+                if (self.uiActive == true) processGuiEvent(self, uiData, getEventWindowId(&event), &event);
             }
         } else {
             while (sdl.SDL_PollEvent(&event)) { // When active process all events in queue
-                try processEvent(windowData, inputQueue, &event);
-                if (windowData.uiActive == true) processGuiEvent(windowData, uiData, getEventWindowId(&event), &event);
+                try processEvent(self, inputQueue, &event);
+                if (self.uiActive == true) processGuiEvent(self, uiData, getEventWindowId(&event), &event);
             }
         }
     }
 
-    fn processGuiEvent(windowData: *const WindowData, uiData: *const UiData, windowId: u32, event: *const sdl.SDL_Event) void {
+    fn processGuiEvent(self: *const WindowData, uiData: *const UiData, windowId: u32, event: *const sdl.SDL_Event) void {
         if (!uiData.initialized) return;
 
         var targetId = windowId;
         if (windowId == 0) { // Global Events pushed to main Window? (Are they actually?)
-            if (windowData.mainWindow) |mainWindow| {
+            if (self.mainWindow) |mainWindow| {
                 targetId = mainWindow.id.val();
             } else return;
         }
@@ -192,14 +194,16 @@ pub const WindowSys = struct {
         };
     }
 
-    fn destroyWindow(windowData: *WindowData, windowId: WindowId) void {
-        const window = windowData.windows.getByKey(windowId.val());
+    fn destroyWindow(self: *WindowData, windowId: WindowId) void {
+        const window = self.windows.getByKey(windowId.val());
         window.deinit();
-        windowData.windows.remove(windowId.val());
+        self.windows.remove(windowId.val());
+
+        self.updateCounter += 1;
     }
 
-    fn toggleMainFullscreen(windowData: *WindowData) !void {
-        if (windowData.mainWindow) |window| {
+    fn toggleMainFullscreen(self: *WindowData) !void {
+        if (self.mainWindow) |window| {
             window.setOpacity(0);
             // window.hide();
 
@@ -215,46 +219,54 @@ pub const WindowSys = struct {
         }
     }
 
-    fn processWindowEvent(windowData: *WindowData, event: *sdl.SDL_Event) !void {
+    fn processWindowEvent(self: *WindowData, event: *sdl.SDL_Event) !void {
         const id = event.window.windowID;
 
-        if (!windowData.windows.isKeyUsed(id)) return;
+        if (!self.windows.isKeyUsed(id)) return;
 
-        var window = windowData.windows.getPtrByKey(id);
+        var window = self.windows.getPtrByKey(id);
 
         switch (event.type) {
             sdl.SDL_EVENT_WINDOW_FOCUS_LOST => {
                 std.debug.print("Main Window Lost\n", .{});
                 window.setRelativeMouseMode(false);
-                windowData.mainWindow = null;
+                self.mainWindow = null;
                 return; // Should not append window changes?
             },
             sdl.SDL_EVENT_WINDOW_FOCUS_GAINED => {
                 std.debug.print("Main Window Set\n", .{});
                 // const shouldBeRelative = if (self.uiActive == true) window.relativeMouse else false;
-                window.setRelativeMouseMode(!windowData.uiActive);
-                windowData.mainWindow = window;
+                window.setRelativeMouseMode(!self.uiActive);
+                self.mainWindow = window;
                 return; // Should not append window changes?
             },
             sdl.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => { // Signaled for every pixel change if CPU isnt blocked
+                self.updateCounter += 1;
+
                 std.debug.print("Window Pixel changed! \n", .{});
                 return; // Should not append window changes?
             },
             sdl.SDL_EVENT_WINDOW_CLOSE_REQUESTED => {
-                if (window.getState() == .active) windowData.openWindows -= 1;
+                if (window.getState() == .active) self.openWindows -= 1;
                 window.hide();
                 window.setState(.needDelete);
             },
             sdl.SDL_EVENT_WINDOW_MINIMIZED, sdl.SDL_EVENT_WINDOW_OCCLUDED => {
-                windowData.openWindows -= 1;
+                self.updateCounter += 1;
+
+                self.openWindows -= 1;
                 window.setState(.needInactive);
             },
             sdl.SDL_EVENT_WINDOW_RESTORED, sdl.SDL_EVENT_WINDOW_EXPOSED => {
+                self.updateCounter += 1;
+
                 if (window.getState() == .active) return;
-                windowData.openWindows += 1;
+                self.openWindows += 1;
                 window.setState(.needActive);
             },
             sdl.SDL_EVENT_WINDOW_RESIZED => {
+                self.updateCounter += 1;
+
                 window.extent = window.getPixelExtent();
                 window.setState(.needUpdate);
             },
@@ -263,14 +275,14 @@ pub const WindowSys = struct {
                 return;
             },
         }
-        try windowData.changedWindows.append(window.*);
+        try self.changedWindows.append(window.*);
         std.debug.print("State of Window {} now {s}\n", .{ id, @tagName(window.state) });
     }
 
-    fn processEvent(windowData: *WindowData, inputQueue: *InputQueue, event: *sdl.SDL_Event) !void {
+    fn processEvent(self: *WindowData, inputQueue: *InputQueue, event: *sdl.SDL_Event) !void {
         switch (event.type) {
             sdl.SDL_EVENT_QUIT => {
-                windowData.appExit = true;
+                self.appExit = true;
             },
             sdl.SDL_EVENT_WINDOW_FOCUS_LOST,
             sdl.SDL_EVENT_WINDOW_FOCUS_GAINED,
@@ -279,7 +291,7 @@ pub const WindowSys = struct {
             sdl.SDL_EVENT_WINDOW_MINIMIZED,
             sdl.SDL_EVENT_WINDOW_RESTORED,
             sdl.SDL_EVENT_WINDOW_RESIZED,
-            => try processWindowEvent(windowData, event),
+            => try processWindowEvent(self, event),
 
             // Route to InputSys
             sdl.SDL_EVENT_MOUSE_BUTTON_DOWN,

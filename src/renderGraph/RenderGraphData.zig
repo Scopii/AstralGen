@@ -3,6 +3,10 @@ const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
 
 pub const RenderGraphData = struct {
+    registryUpdateTracker: u64 = 0,
+    viewportUpdateTracker: u64 = 0,
+    windowUpdateTracker: u64 = 0,
+
     manualPasses: LinkedMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     passLoad: @import("1_PassLoad.zig").PassLoadData = .{},

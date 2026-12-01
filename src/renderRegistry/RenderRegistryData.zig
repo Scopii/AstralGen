@@ -12,6 +12,8 @@ const TexPassId = pe.TexPassId;
 const BufPassId = pe.BufPassId;
 
 pub const RenderRegistryData = struct {
+    updateCounter: u64 = 0,
+
     bufPool: KeyPool(u16, rc.BUF_MAX) = .{},
     texPool: KeyPool(u16, rc.TEX_MAX) = .{},
     passPool: KeyPool(u16, rc.PASS_MAX) = .{},

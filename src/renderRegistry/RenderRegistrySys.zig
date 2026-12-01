@@ -117,6 +117,8 @@ pub const RenderRegistrySys = struct {
         persistentNameSlot.* = try .string(passName);
 
         self.passIdMap.putAssumeCapacity(persistentNameSlot.get(), passId);
+
+        self.updateCounter += 1;
     }
 
     pub fn removePassDefinition(self: *RenderRegistryData, name: []const u8) void {
@@ -125,6 +127,7 @@ pub const RenderRegistrySys = struct {
             self.passes.remove(passId);
             self.passPool.freeKey(passId.val());
         }
+        self.updateCounter += 1;
     }
 
     pub fn addTextureDefinition(self: *RenderRegistryData, newName: []const u8, newTexDesc: TexDesc) !void {
@@ -140,6 +143,8 @@ pub const RenderRegistrySys = struct {
         persistentNameSlot.* = try .string(newName);
 
         self.texPassIdMap.putAssumeCapacity(persistentNameSlot.get(), texPassId);
+
+        self.updateCounter += 1;
     }
 
     pub fn removeTextureDefinitionByString(self: *RenderRegistryData, name: []const u8) void {
@@ -148,6 +153,8 @@ pub const RenderRegistrySys = struct {
             self.texDefinitions.remove(texPassId);
             self.texPool.freeKey(texPassId.val());
         }
+
+        self.updateCounter += 1;
     }
 
     pub fn addBufferDefinition(self: *RenderRegistryData, newName: []const u8, newBufDesc: BufDesc) !void {
@@ -163,6 +170,8 @@ pub const RenderRegistrySys = struct {
         persistentNameSlot.* = try .string(newName);
 
         self.bufPassIdMap.putAssumeCapacity(persistentNameSlot.get(), bufPassId);
+
+        self.updateCounter += 1;
     }
 
     pub fn removeBufferDefinition(self: *RenderRegistryData, name: []const u8) void {
@@ -171,6 +180,8 @@ pub const RenderRegistrySys = struct {
             self.bufDefinitions.remove(bufPassId);
             self.bufPool.freeKey(bufPassId.val());
         }
+
+        self.updateCounter += 1;
     }
 
     pub fn setupDefinitions(self: *RenderRegistryData) !void {

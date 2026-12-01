@@ -111,11 +111,11 @@ pub const UiSys = struct {
 
     fn drawSimpleWindowUi(window: *const Window) void {
         var buf: [32]u8 = undefined;
-        const panelName = std.fmt.bufPrintZ(&buf, "Window (ID {d})", .{window.id.val}) catch "";
+        const panelName = std.fmt.bufPrintZ(&buf, "Window (ID {d})", .{window.id.val()}) catch "";
         if (zgui.begin(panelName, .{ .flags = .{ .no_background = true } })) {
-            zgui.text("This UI controls OS window {d}", .{window.id.val});
+            zgui.text("This UI controls OS window {d}", .{window.id.val()});
             if (zgui.button("Settings2", .{})) {
-                std.debug.print("Settings clicked on Window {}\n", .{window.id.val});
+                std.debug.print("Settings clicked on Window {}\n", .{window.id.val()});
             }
         }
         zgui.end();
@@ -264,7 +264,7 @@ pub const UiSys = struct {
                         .idxOffset = globalIdxOffset + pcmd.idx_offset,
                         .elemCount = pcmd.elem_count,
                     };
-                    ui.uiDraws.append(uiDraw) catch return error.UiDrawsFUll;
+                    ui.uiDraws.append(uiDraw) catch return error.UiDrawsFull;
                 }
 
                 vtxCursor += @intCast(vtxData.len * @sizeOf(zgui.DrawVert));
@@ -284,7 +284,7 @@ pub const UiSys = struct {
                 .imguiIB = try .string("ImguiIB"),
                 .firstDrawIndex = @intCast(firstDrawIndex),
                 .lastDrawIndex = @intCast(lastDrawIndex),
-            }) catch return error.UiNodesFUll;
+            }) catch return error.UiNodesFull;
         }
 
         try assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("ImguiVB"), .data = vtxBuffer } });
