@@ -10,8 +10,8 @@ pub const ENTITY_COUNT = 30;
 pub const ENTITY_MAX = 512;
 
 // Vulkan Validation Layers
-pub const VALIDATION = false;
-pub const GPU_VALIDATION = false;
+pub const VALIDATION = true;
+pub const GPU_VALIDATION = true;
 pub const BEST_PRACTICES = false;
 pub const ROBUST_VALIDATION = false;
 
@@ -87,7 +87,7 @@ pub const MAX_WINDOWS = 8; // Shouldnt be too large!
 pub const MAX_WINDOW_KEYSPACE = MAX_WINDOWS + 32; // Leniency for higher SDL Keys
 
 pub const MAX_COMPOSITES_PER_VIEWPORT = 4;
-pub const MAX_COMPOSITES = MAX_WINDOWS * MAX_COMPOSITES_PER_VIEWPORT * MAX_COMPOSITES_PER_VIEWPORT;
+pub const MAX_COMPOSITES = MAX_WINDOWS * MAX_COMPOSITES_PER_VIEWPORT * MAX_VIEWPORTS_PER_WINDOW;
 pub const MAX_VIEWPORTS_PER_WINDOW = 4;
 pub const MAX_VIEWPORTS = MAX_WINDOWS * MAX_VIEWPORTS_PER_WINDOW;
 
@@ -104,6 +104,13 @@ pub const SAMPLER_LINEAR_CLAMP_INDEX: u31 = 0;
 pub const SAMPLER_NEAREST_CLAMP_INDEX: u31 = 1;
 pub const SAMPLER_MAX: u32 = 2;
 
+pub const RENDERER_CONFIG = struct {
+
+};
+
+
+
+
 //////////////// RESOURCE DESCRIPTIONS ///////////////
 
 // Buffers
@@ -116,8 +123,7 @@ pub const CAMERA_UB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Unifor
 pub const IMGUI_VB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Vertex, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };
 pub const IMGUI_IB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Index, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };
 
-// Textures
-
+// Textures Presets
 pub const TRANSIENT_COLOR_TEX = TexDesc.makeTransient(.Gpu, .Color16, 16, 9, 1);
 pub const TRANSIENT_ATT_TEX = TexDesc.makeTransient(.Gpu, .Color16, 16, 9, 1);
 pub const TRANSIENT_DEPTH_TEX = TexDesc.makeTransient(.Gpu, .Depth32, 16, 9, 1);

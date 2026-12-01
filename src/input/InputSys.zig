@@ -1,10 +1,8 @@
 const RendererQueue = @import("../render/RendererQueue.zig").RendererQueue;
-const WindowQueue = @import("../window/WindowQueue.zig").WindowQueue;
 const InputQueue = @import("../input/InputQueue.zig").InputQueue;
 const AppEvent = @import("../.configs/appConfig.zig").AppEvent;
 const InputData = @import("../input/InputData.zig").InputData;
 const ac = @import("../.configs/appConfig.zig");
-const sdl = @import("../.modules/sdl.zig").c;
 const std = @import("std");
 
 pub const KeyState = enum { pressed, released, blocked };
@@ -17,8 +15,6 @@ pub const KeyMapping = struct {
     appEvent: AppEvent,
     key: c_uint,
 };
-
-pub const SDL_KEY_MAX = 512;
 
 pub const InputSys = struct {
     pub fn update(inputData: *InputData, inputQueue: *InputQueue) void {

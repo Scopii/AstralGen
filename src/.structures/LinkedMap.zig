@@ -1,5 +1,5 @@
-const std = @import("std");
 const SimpleMap = @import("SimpleMap.zig").SimpleMap;
+const std = @import("std");
 
 fn FindSmallestIntType(number: usize) type {
     return std.math.IntFittingRange(0, number);
@@ -13,12 +13,11 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
     const RawKey = switch (@typeInfo(keyType)) {
         .@"enum" => |e| e.tag_type,
         .int => keyType,
-        else => @compileError("SimpleMap: keyType must be an int or enum(int)"),
+        else => @compileError("LinkedMap: keyType must be an int or enum(int)"),
     };
 
     comptime {
-        if (@typeInfo(RawKey).int.signedness != .unsigned) @compileError("SimpleMap: keyType must be unsigned");
-        if (keyMax < capacity) @compileError("MapArray: keyMax must be >= size");
+        if (@typeInfo(RawKey).int.signedness != .unsigned) @compileError("LinkedMap: keyType must be unsigned");
         if (keyMax > std.math.maxInt(RawKey)) @compileError("MapArray: keyMax must fit in keyType");
         if (keyRange < capacity) @compileError("LinkedMap: keyRange (keyMax+1) must be >= capacity so smallKeyType can hold indices");
     }
@@ -59,8 +58,8 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
             const castedKey: smallKeyType = @intCast(toRaw(key));
             const oldKey = self.links[index];
 
-            const oldIndex = self.slotMap.keys[oldKey];
-            self.links[oldIndex] = sentinel;
+            const oldIndex = self.slotMap.keys[castedKey];
+            if (oldIndex != sentinel) self.links[oldIndex] = sentinel;
 
             if (oldKey != sentinel) self.slotMap.keys[oldKey] = sentinel;
             self.slotMap.keys[castedKey] = @intCast(index);
@@ -189,7 +188,7 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getByKeySave(self: *const Self, key: keyType) ?ItemType {
-            return if (self.slotMap.isKeyUsed(key)) self.getByKey(key) else null;
+            return self.getByKeySave(key);
         }
 
         pub inline fn getIndexByKey(self: *const Self, key: keyType) smallKeyType {
@@ -197,7 +196,7 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getIndexByKeySave(self: *const Self, key: keyType) ?smallKeyType {
-            return if (self.slotMap.isKeyUsed(key)) self.slotMap.getIndexByKey(key) else null;
+            return self.slotMap.getIndexByKeySave(key);
         }
 
         pub inline fn getPtrByKey(self: *Self, key: keyType) *ItemType {
@@ -205,7 +204,7 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getPtrByKeySave(self: *Self, key: keyType) ?*ItemType {
-            return if (self.slotMap.isKeyUsed(key)) self.slotMap.getPtrByKey(key) else null;
+            return self.slotMap.getPtrByKeySave(key);
         }
 
         pub inline fn getConstPtrByKey(self: *const Self, key: keyType) *const ItemType {
@@ -213,7 +212,7 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getConstPtrByKeySave(self: *const Self, key: keyType) ?*const ItemType {
-            return if (self.slotMap.isKeyUsed(key)) self.slotMap.getConstPtrByKey(key) else null;
+            return self.slotMap.getConstPtrByKeySave(key);
         }
 
         pub inline fn getByIndex(self: *const Self, index: u32) ItemType {
@@ -221,23 +220,23 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getByIndexSave(self: *const Self, index: u32) ?ItemType {
-            return if (self.slotMap.isIndexUsed(index)) self.slotMap.getByIndex(index) else null;
+            return self.slotMap.getByIndexSave(index);
         }
 
         pub inline fn getPtrByIndex(self: *Self, index: u32) *ItemType {
             return self.slotMap.getPtrByIndex(index);
         }
 
-        pub inline fn getPtrByIndexSave(self: *Self, index: u32) *ItemType {
-            return if (self.slotMap.isIndexUsed(index)) self.slotMap.getPtrByIndex(index) else null;
+        pub inline fn getPtrByIndexSave(self: *Self, index: u32) ?*ItemType {
+            return self.slotMap.getPtrByIndexSave(index);
         }
 
         pub inline fn getConstPtrByIndex(self: *const Self, index: u32) *const ItemType {
             return self.slotMap.getConstPtrByIndex(index);
         }
 
-        pub inline fn getConstPtrByIndexSav(self: *const Self, index: u32) ?*const ItemType {
-            return if (self.slotMap.isIndexUsed(index)) self.slotMap.getConstPtrByIndex(index) else null;
+        pub inline fn getConstPtrByIndexSave(self: *const Self, index: u32) ?*const ItemType {
+            return self.slotMap.getConstPtrByIndexSave(index);
         }
 
         pub inline fn getLen(self: *const Self) u32 {

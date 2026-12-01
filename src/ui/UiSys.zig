@@ -169,7 +169,7 @@ pub const UiSys = struct {
         for (window.viewIds.constSlice()) |viewId| {
             if (data.viewport.viewports.isKeyUsed(viewId) == false) continue;
 
-            const viewport = data.viewport.viewports.getByKey(viewId);
+            const viewport = data.viewport.viewports.getConstPtrByKey(viewId);
             // Viewport Border
             const viewX = @as(f32, @floatFromInt(viewport.calcViewX(@intFromFloat(width))));
             const viewY = @as(f32, @floatFromInt(viewport.calcViewY(@intFromFloat(height))));

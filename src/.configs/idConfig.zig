@@ -5,7 +5,7 @@ const sc = @import("shaderConfig.zig");
 
 pub const EntityId = Id(u32, .EntityId, rc.ENTITY_MAX);
 
-pub const WindowId = Id(u32, .WindowId, rc.MAX_WINDOWS);
+pub const WindowId = Id(u32, .WindowId, rc.MAX_WINDOW_KEYSPACE);
 pub const ViewportId = Id(u8, .ViewportId, rc.MAX_VIEWPORTS);
 
 pub const ShaderId = Id(u8, .ShaderId, sc.SHADER_MAX);

@@ -18,7 +18,7 @@ pub const OutputLoadSys = struct {
 
         // Load Producing Passes of Each Viewports Output
         for (viewportData.activeViewportIds.getConstItems()) |viewportId| {
-            const viewport = viewportData.viewports.getByKey(viewportId);
+            const viewport = viewportData.viewports.getConstPtrByKey(viewportId);
 
             for (viewport.outputTuples.constSlice()) |outputTuple| {
                 const passId = try registry.getPassId(outputTuple.passName.get());

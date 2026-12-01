@@ -119,60 +119,57 @@ pub const RenderRegistrySys = struct {
         self.passIdMap.putAssumeCapacity(persistentNameSlot.get(), passId);
     }
 
-    pub fn removePassDefinition(registry: *RenderRegistryData, name: []const u8) void {
-        if (registry.passIdMap.get(name)) |passId| {
-            registry.passIdMap.remove(name);
-            registry.passes.remove(passId);
-            registry.passNames.remove(passId);
-            registry.passPool.freeKey(passId.val());
+    pub fn removePassDefinition(self: *RenderRegistryData, name: []const u8) void {
+        if (self.passIdMap.get(name)) |passId| {
+            self.passIdMap.remove(name);
+            self.passes.remove(passId);
+            self.passPool.freeKey(passId.val());
         }
     }
 
-    pub fn addTextureDefinition(registry: *RenderRegistryData, newName: []const u8, newTexDesc: TexDesc) !void {
-        if (registry.texPassIdMap.contains(newName) == true) {
+    pub fn addTextureDefinition(self: *RenderRegistryData, newName: []const u8, newTexDesc: TexDesc) !void {
+        if (self.texPassIdMap.contains(newName) == true) {
             std.debug.print("ERROR: Texture Definition ({s}) already Exists\n", .{newName});
             return error.TextureNameAlreadyExists;
         }
-        const texPassId: TexPassId = .id(registry.texPool.tryReserveKey() orelse return error.noFreeTexPassId);
+        const texPassId: TexPassId = .id(self.texPool.tryReserveKey() orelse return error.noFreeTexPassId);
 
-        registry.texDefinitions.upsert(texPassId, newTexDesc);
+        self.texDefinitions.upsert(texPassId, newTexDesc);
 
-        const persistentNameSlot = &registry.texNames[texPassId.val()];
+        const persistentNameSlot = &self.texNames[texPassId.val()];
         persistentNameSlot.* = try .string(newName);
 
-        registry.texPassIdMap.putAssumeCapacity(persistentNameSlot.get(), texPassId);
+        self.texPassIdMap.putAssumeCapacity(persistentNameSlot.get(), texPassId);
     }
 
-    pub fn removeTextureDefinitionByString(registry: *RenderRegistryData, name: []const u8) void {
-        if (registry.texPassIdMap.get(name)) |texPassId| {
-            registry.texPassIdMap.remove(name);
-            registry.texDefinitions.remove(texPassId);
-            registry.texNames.remove(texPassId);
-            registry.texPool.freeKey(texPassId.val());
+    pub fn removeTextureDefinitionByString(self: *RenderRegistryData, name: []const u8) void {
+        if (self.texPassIdMap.get(name)) |texPassId| {
+            self.texPassIdMap.remove(name);
+            self.texDefinitions.remove(texPassId);
+            self.texPool.freeKey(texPassId.val());
         }
     }
 
-    pub fn addBufferDefinition(registry: *RenderRegistryData, newName: []const u8, newBufDesc: BufDesc) !void {
-        if (registry.bufPassIdMap.contains(newName) == true) {
+    pub fn addBufferDefinition(self: *RenderRegistryData, newName: []const u8, newBufDesc: BufDesc) !void {
+        if (self.bufPassIdMap.contains(newName) == true) {
             std.debug.print("ERROR: Buffer Definition ({s}) already Exists\n", .{newName});
             return error.BufferNameAlreadyExists;
         }
-        const bufPassId: BufPassId = .id(registry.bufPool.tryReserveKey() orelse return error.noFreeBufPassId);
+        const bufPassId: BufPassId = .id(self.bufPool.tryReserveKey() orelse return error.noFreeBufPassId);
 
-        registry.bufDefinitions.upsert(bufPassId, newBufDesc);
+        self.bufDefinitions.upsert(bufPassId, newBufDesc);
 
-        const persistentNameSlot = &registry.bufNames[bufPassId.val()];
+        const persistentNameSlot = &self.bufNames[bufPassId.val()];
         persistentNameSlot.* = try .string(newName);
 
-        registry.bufPassIdMap.putAssumeCapacity(persistentNameSlot.get(), bufPassId);
+        self.bufPassIdMap.putAssumeCapacity(persistentNameSlot.get(), bufPassId);
     }
 
-    pub fn removeBufferDefinition(registry: *RenderRegistryData, name: []const u8) void {
-        if (registry.bufPassIdMap.get(name)) |bufPassId| {
-            registry.bufPassIdMap.remove(name);
-            registry.bufDefinitions.remove(bufPassId);
-            registry.bufNames.remove(bufPassId);
-            registry.bufPool.freeKey(bufPassId.val());
+    pub fn removeBufferDefinition(self: *RenderRegistryData, name: []const u8) void {
+        if (self.bufPassIdMap.get(name)) |bufPassId| {
+            self.bufPassIdMap.remove(name);
+            self.bufDefinitions.remove(bufPassId);
+            self.bufPool.freeKey(bufPassId.val());
         }
     }
 

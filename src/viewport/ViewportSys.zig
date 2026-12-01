@@ -5,7 +5,11 @@ const std = @import("std");
 
 pub const ViewportSys = struct {
     pub fn update(viewportData: *ViewportData, windowData: *const WindowData) void {
-        if (windowData.mainWindow) |mainWindow| viewportData.selectedViewportId = mainWindow.viewIds.constSlice()[0] else viewportData.selectedViewportId = null; // ONLY TAKES FIRST!
+        if (windowData.mainWindow) |mainWindow| {
+            if (mainWindow.viewIds.constSlice().len > 0) {
+                viewportData.selectedViewportId = mainWindow.viewIds.constSlice()[0]; // ONLY TAKES FIRST!
+            } else viewportData.selectedViewportId = null;
+        } else viewportData.selectedViewportId = null;
 
         viewportData.activeViewportIds.clear();
 

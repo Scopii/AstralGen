@@ -1,8 +1,6 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const GraphMemoryNode = @import("../renderGraph/components.zig").GraphMemoryNode;
-const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
-const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const Lifetime = @import("../renderGraph/components.zig").Lifetime;
 const CompositeData = @import("5.2_Composite.zig").CompositeData;
@@ -11,7 +9,6 @@ const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const TimelineData = @import("5.7_Timeline.zig").TimelineData;
 const ResourceData = @import("5.5_Resource.zig").ResourceData;
 const PassLoadData = @import("1_PassLoad.zig").PassLoadData;
-const PassId = @import("../.configs/idConfig.zig").PassId;
 const GraphData = @import("5_Graph.zig").GraphData;
 const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");

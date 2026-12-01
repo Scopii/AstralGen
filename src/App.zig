@@ -103,7 +103,7 @@ pub const App = struct {
         WindowSys.deinit(&self.data.window);
     }
 
-    pub fn setupEntitys(self: *App) !void {
+    pub fn setupEntities(self: *App) !void {
         try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
 
         try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);

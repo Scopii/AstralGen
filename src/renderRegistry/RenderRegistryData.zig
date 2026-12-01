@@ -1,4 +1,3 @@
-const PassDefinition = @import("../render/types/pass/PassDefinition.zig").PassDefinition;
 const Pass = @import("../render/types/pass/PassDefinition.zig").Pass;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
@@ -31,6 +30,7 @@ pub const RenderRegistryData = struct {
     passNames: [rc.PASS_MAX]String(30, "PASS_NAME_EMPTY") = @splat(.{}),
 
     pub fn getPassName(self: *const RenderRegistryData, passId: PassId) ![]const u8 {
+        if (self.passes.isKeyUsed(passId) == false) return error.PassIdIsEmpty;
         return self.passNames[passId.val()].get();
     }
 
@@ -65,10 +65,12 @@ pub const RenderRegistryData = struct {
     }
 
     pub fn getBufferName(self: *const RenderRegistryData, bufPassId: BufPassId) ![]const u8 {
+        if (self.bufDefinitions.isKeyUsed(bufPassId) == false) return error.BufPassIdIsEmpty;
         return self.bufNames[bufPassId.val()].get();
     }
 
     pub fn getTextureName(self: *const RenderRegistryData, texPassId: TexPassId) ![]const u8 {
+        if (self.texDefinitions.isKeyUsed(texPassId) == false) return error.TexPassIdIsEmpty;
         return self.texNames[texPassId.val()].get();
     }
 

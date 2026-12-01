@@ -1,7 +1,6 @@
 const ResourceUpdater = @import("ResourceUpdater.zig").ResourceUpdater;
 const LinkedMap = @import("../../.structures/LinkedMap.zig").LinkedMap;
 const DescriptorMan = @import("DescriptorMan.zig").DescriptorMan;
-const KeyPool = @import("../../.structures/KeyPool.zig").KeyPool;
 const Texture = @import("../types/res/Texture.zig").Texture;
 const TexDesc = @import("../types/res/Texture.zig").TexDesc;
 const TexId = @import("../../.configs/idConfig.zig").TexId;

@@ -25,7 +25,7 @@ pub fn main() void {
     };
     defer astralGen.deinit();
 
-    astralGen.setupEntitys() catch |err| {
+    astralGen.setupEntities() catch |err| {
         std.debug.print("AstralGen failed to setup Entitys Err {}\n", .{err});
         return;
     };

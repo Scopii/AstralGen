@@ -17,7 +17,7 @@ const sdl = @import("../.modules/sdl.zig").c;
 const vk = @import("../.modules/vk.zig").c;
 const zgui = @import("zgui");
 const std = @import("std");
-const SDL_KEY_MAX = @import("../input/InputSys.zig").SDL_KEY_MAX;
+const SDL_KEY_MAX = @import("../input/InputData.zig").InputData.SDL_KEY_MAX;
 
 pub const WindowSys = struct {
     pub fn init(windowState: *WindowData) !void {
@@ -156,7 +156,7 @@ pub const WindowSys = struct {
     }
 
     fn processGuiEvent(windowData: *const WindowData, uiData: *const UiData, windowId: u32, event: *const sdl.SDL_Event) void {
-        if (!uiData.initialized or !uiData.contexts.isKeyUsed(windowId)) return;
+        if (!uiData.initialized) return;
 
         var targetId = windowId;
         if (windowId == 0) { // Global Events pushed to main Window? (Are they actually?)

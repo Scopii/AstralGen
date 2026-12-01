@@ -18,7 +18,6 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
 
     comptime {
         if (@typeInfo(RawKey).int.signedness != .unsigned) @compileError("SimpleMap: keyType must be unsigned");
-        if (keyMax < capacity) @compileError("MapArray: keyMax must be >= size");
         if (keyMax > std.math.maxInt(RawKey)) @compileError("MapArray: keyMax must fit in keyType");
         if (keyRange < capacity) @compileError("LinkedMap: keyRange (keyMax+1) must be >= capacity so smallKeyType can hold indices");
     }
@@ -72,6 +71,7 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         // Slot Map Base Functionality:
 
         pub fn insert(self: *Self, key: keyType, item: ItemType) void {
+            std.debug.assert(self.len < capacity);
             const castedKey: smallKeyType = @intCast(toRaw(key));
             std.debug.assert(self.keys[castedKey] == sentinel);
             const index = self.len;
@@ -87,6 +87,7 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub fn append(self: *Self, item: ItemType) void {
+            std.debug.assert(self.slotMap.getLen() < capacity);
             self.items[self.len] = item;
             self.len += 1;
         }
@@ -126,58 +127,76 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getByKey(self: *const Self, key: keyType) ItemType {
+            std.debug.assert(self.keys[toRaw(key)] != sentinel);
             return self.items[self.keys[toRaw(key)]];
         }
 
         pub inline fn getByKeySave(self: *const Self, key: keyType) ?ItemType {
-            return if (self.isKeyUsed(key)) self.items[self.keys[toRaw(key)]] else null;
+            const castedKey: smallKeyType = @intCast(toRaw(key));
+            if (self.keys[castedKey] == sentinel) return null;
+            return self.items[self.keys[toRaw(key)]];
         }
 
         pub inline fn getIndexByKey(self: *const Self, key: keyType) smallKeyType {
+            std.debug.assert(self.keys[toRaw(key)] != sentinel);
             return self.keys[toRaw(key)];
         }
 
         pub inline fn getIndexByKeySave(self: *const Self, key: keyType) ?smallKeyType {
-            return if (self.isKeyUsed(key)) self.keys[toRaw(key)] else null;
+            const castedKey: smallKeyType = @intCast(toRaw(key));
+            if (self.keys[castedKey] == sentinel) return null;
+            return self.keys[castedKey];
         }
 
         pub inline fn getPtrByKey(self: *Self, key: keyType) *ItemType {
+            std.debug.assert(self.keys[toRaw(key)] != sentinel);
             return &self.items[self.keys[toRaw(key)]];
         }
 
         pub inline fn getPtrByKeySave(self: *Self, key: keyType) ?*ItemType {
-            return if (self.isKeyUsed(key)) &self.items[self.keys[toRaw(key)]] else null;
+            const castedKey: smallKeyType = @intCast(toRaw(key));
+            if (self.keys[castedKey] == sentinel) return null;
+            return &self.items[castedKey];
         }
 
         pub inline fn getConstPtrByKey(self: *const Self, key: keyType) *const ItemType {
+            std.debug.assert(self.keys[toRaw(key)] != sentinel);
             return &self.items[self.keys[toRaw(key)]];
         }
 
         pub inline fn getConstPtrByKeySave(self: *const Self, key: keyType) ?*const ItemType {
-            return if (self.isKeyUsed(key)) &self.items[self.keys[toRaw(key)]] else null;
+            const castedKey: smallKeyType = @intCast(toRaw(key));
+            if (self.keys[castedKey] == sentinel) return null;
+            return &self.items[self.keys[castedKey]];
         }
 
         pub inline fn getByIndex(self: *const Self, index: u32) ItemType {
+            std.debug.assert(index < self.len);
             return self.items[index];
         }
 
         pub inline fn getByIndexSave(self: *const Self, index: u32) ?ItemType {
+            std.debug.assert(index < self.len);
             return if (self.isIndexUsed(index)) self.items[index] else null;
         }
 
         pub inline fn getPtrByIndex(self: *Self, index: u32) *ItemType {
+            std.debug.assert(index < self.len);
             return &self.items[index];
         }
 
         pub inline fn getPtrByIndexSave(self: *Self, index: u32) ?*ItemType {
+            std.debug.assert(index < self.len);
             return if (self.isIndexUsed(index)) &self.items[index] else null;
         }
 
         pub inline fn getConstPtrByIndex(self: *const Self, index: u32) *const ItemType {
+            std.debug.assert(index < self.len);
             return &self.items[index];
         }
 
         pub inline fn getConstPtrByIndexSave(self: *const Self, index: u32) ?*const ItemType {
+            std.debug.assert(index < self.len);
             return if (self.isIndexUsed(index)) &self.items[index] else null;
         }
 

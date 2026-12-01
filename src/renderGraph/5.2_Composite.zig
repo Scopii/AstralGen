@@ -1,7 +1,6 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const CompositeNode = @import("../render/types/pass/RenderNode.zig").CompositeNode;
-const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
 const GraphCompositeNode = @import("../renderGraph/components.zig").GraphCompositeNode;
+const CompositeNode = @import("../render/types/pass/RenderNode.zig").CompositeNode;
 const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
 const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
@@ -43,7 +42,7 @@ pub const CompositeSys = struct {
         for (windowData.activeWindows.constSlice()) |window| {
             // Check every Viewport
             for (window.viewIds.constSlice()) |viewId| {
-                const viewport = viewportData.viewports.getByKey(viewId);
+                const viewport = viewportData.viewports.getConstPtrByKey(viewId);
 
                 // Check every Composite String
                 for (viewport.outputTuples.constSlice()) |outputTuple| {
@@ -66,7 +65,7 @@ pub const CompositeSys = struct {
                     if (scaledHeightInt > passExtent.height) passExtent.height = scaledHeightInt;
 
                     // Create Composite
-                    const composite = try createComposite(&viewport, outPassId, outTexPassId, window.id, window.extent.width, window.extent.height);
+                    const composite = try createComposite(viewport, outPassId, outTexPassId, window.id, window.extent.width, window.extent.height);
                     try self.composites.append(composite);
                 }
             }

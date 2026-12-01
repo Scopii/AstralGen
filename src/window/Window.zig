@@ -1,6 +1,5 @@
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const ViewportId = @import("../.configs/idConfig.zig").ViewportId;
-const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const WindowId = @import("../.configs/idConfig.zig").WindowId;
 const String = @import("../globalHelper.zig").String;
 const rc = @import("../.configs/renderConfig.zig");

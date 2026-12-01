@@ -7,7 +7,7 @@ const ShareData = @import("8_Share.zig").ShareData;
 const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
-const MAX_IR_NODES = (rc.MAX_RENDER_GRAPH_NODES * 2) + (rc.RESOURCE_MAX * 2) + 8;
+const MAX_IR_NODES = (rc.MAX_RENDER_GRAPH_NODES * 2) + (rc.RESOURCE_MAX * 2) + 8 + rc.MAX_COMPOSITES;
 
 pub const SorterData = struct {
     sortedRenderIR: FixedList(RenderNodeIR, MAX_IR_NODES) = .{},
