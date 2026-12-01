@@ -1,4 +1,3 @@
-const LinkedIdMap = @import("../../.structures/LinkedIdMap.zig").LinkedIdMap;
 const ResourceUpdater = @import("ResourceUpdater.zig").ResourceUpdater;
 const LinkedMap = @import("../../.structures/LinkedMap.zig").LinkedMap;
 const DescriptorMan = @import("DescriptorMan.zig").DescriptorMan;
@@ -24,8 +23,8 @@ pub const ResourceMan = struct {
     descMan: DescriptorMan,
     updater: ResourceUpdater,
 
-    buffers: LinkedIdMap(Buffer, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
-    textures: LinkedIdMap(Texture, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
+    buffers: LinkedMap(Buffer, rc.BUF_MAX * rc.MAX_IN_FLIGHT, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = .{},
+    textures: LinkedMap(Texture, rc.TEX_MAX * rc.MAX_IN_FLIGHT, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = .{},
 
     pub fn init(alloc: Allocator, context: *const Context) !ResourceMan {
         const vma = try Vma.init(context.instance, context.gpi, context.gpu);

@@ -5,16 +5,14 @@ const std = @import("std");
 
 pub const ViewportSys = struct {
     pub fn update(viewportData: *ViewportData, windowData: *const WindowData) void {
-        if (windowData.mainWindow) |mainWindow| viewportData.selectedViewportId = mainWindow.viewIds[0] else viewportData.selectedViewportId = null; // ONLY TAKES FIRST!
+        if (windowData.mainWindow) |mainWindow| viewportData.selectedViewportId = mainWindow.viewIds.constSlice()[0] else viewportData.selectedViewportId = null; // ONLY TAKES FIRST!
 
         viewportData.activeViewportIds.clear();
 
         for (windowData.activeWindows.constSlice()) |window| {
-            for (window.viewIds) |viewId| {
-                if (viewId) |id| {
-                    if (viewportData.activeViewportIds.isKeyUsed(id.val()) == false) {
-                        viewportData.activeViewportIds.insert(id.val(), id);
-                    }
+            for (window.viewIds.constSlice()) |viewId| {
+                if (viewportData.activeViewportIds.isKeyUsed(viewId) == false) {
+                    viewportData.activeViewportIds.insert(viewId, viewId);
                 }
             }
         }

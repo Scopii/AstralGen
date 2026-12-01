@@ -108,7 +108,7 @@ pub const SwapchainMan = struct {
     }
 
     pub fn incrementHiddenSwapchains(self: *SwapchainMan, rendererOutQueue: *RendererOutQueue) void {
-        const len = self.hiddenSwapchains.getLength(); // capture before
+        const len = self.hiddenSwapchains.getLen(); // capture before
         var i: u32 = len;
 
         while (i > 0) {

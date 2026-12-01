@@ -1,4 +1,4 @@
-const SimpleIdMap = @import("../../.structures/SimpleIdMap.zig").SimpleIdMap;
+const SimpleMap = @import("../../.structures/SimpleMap.zig").SimpleMap;
 const SimpleBuffer = @import("../types/res/Buffer.zig").SimpleBuffer;
 const Texture = @import("../types/res/Texture.zig").Texture;
 const TexId = @import("../../.configs/idConfig.zig").TexId;
@@ -29,10 +29,10 @@ pub const ResourceUpdater = struct {
     stagingBuffers: [rc.MAX_IN_FLIGHT]SimpleBuffer,
     stagingOffsets: [rc.MAX_IN_FLIGHT]u64 = @splat(0),
 
-    fullUpdateLists: [rc.MAX_IN_FLIGHT]SimpleIdMap(BufTransfer, rc.BUF_MAX, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = @splat(.{}), // Could be slot map?
+    fullUpdateLists: [rc.MAX_IN_FLIGHT]SimpleMap(BufTransfer, rc.BUF_MAX, BufId, rc.BUF_MAX * rc.MAX_IN_FLIGHT) = @splat(.{}), // Could be slot map?
     segmentUpdatesLists: [rc.MAX_IN_FLIGHT]std.ArrayList(BufTransfer),
 
-    fullTexUpdateLists: [rc.MAX_IN_FLIGHT]SimpleIdMap(TexTransfer, rc.TEX_MAX, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = @splat(.{}),
+    fullTexUpdateLists: [rc.MAX_IN_FLIGHT]SimpleMap(TexTransfer, rc.TEX_MAX, TexId, rc.TEX_MAX * rc.MAX_IN_FLIGHT) = @splat(.{}),
 
     pub fn init(alloc: Allocator, vma: *const Vma) !ResourceUpdater {
         var stagingBuffers: [rc.MAX_IN_FLIGHT]SimpleBuffer = undefined;

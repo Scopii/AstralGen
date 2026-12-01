@@ -1,7 +1,7 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const NodeAccess = @import("../renderGraph/components.zig").NodeAccess;
 const PassRange = @import("../renderGraph/components.zig").PassRange;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const CompositeData = @import("5.2_Composite.zig").CompositeData;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
@@ -13,11 +13,11 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const TimelineData = struct {
-    bufTimeline: LinkedIdMap(PassRange, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    bufTimeline: LinkedMap(PassRange, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
     bufRefs: FixedList(NodeAccess, rc.BUF_MAX * rc.PASS_MAX) = .{},
 
-    texTimeline: LinkedIdMap(PassRange, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
-    texRefs: FixedList(NodeAccess, (rc.TEX_MAX * rc.PASS_MAX) + rc.MAX_WINDOWS * 4) = .{},
+    texTimeline: LinkedMap(PassRange, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    texRefs: FixedList(NodeAccess, (rc.TEX_MAX * rc.PASS_MAX) + rc.MAX_COMPOSITES) = .{},
 };
 
 pub const TimelineSys = struct {

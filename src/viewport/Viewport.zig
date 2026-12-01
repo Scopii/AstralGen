@@ -1,8 +1,10 @@
+const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const EntityId = @import("../.configs/idConfig.zig").EntityId;
-const String = @import("../globalHelper.zig").String; // NOT USED YET
+const String = @import("../globalHelper.zig").String;
+const rc = @import("../.configs/renderConfig.zig");
 
 pub const Viewport = struct {
-    name: []const u8,
+    name: String(30, "NO_VIEWPORT_NAME"),
     areaX: f32 = 0.0,
     areaY: f32 = 0.0,
     areaWidth: f32 = 1.0,
@@ -11,7 +13,7 @@ pub const Viewport = struct {
     viewCamEntityId: ?EntityId,
     opacity: f32 = 1.0,
 
-    outputTuples: []const struct {texName: []const u8, passName: []const u8},
+    outputTuples: FixedList(struct { texName: String(30, "NO_COMPOSITE_TEX_NAME"), passName: String(30, "NO_COMPOSITE_PASS_NAME") }, rc.MAX_COMPOSITES_PER_VIEWPORT) = .{},
 
     pub fn calcViewWidth(self: *const Viewport, swapchainWidth: u32) u32 {
         return @intFromFloat(@as(f32, @floatFromInt(swapchainWidth)) * self.areaWidth);

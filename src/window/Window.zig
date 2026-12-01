@@ -1,3 +1,4 @@
+const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const ViewportId = @import("../.configs/idConfig.zig").ViewportId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const WindowId = @import("../.configs/idConfig.zig").WindowId;
@@ -16,9 +17,9 @@ pub const Window = struct {
     id: WindowId,
     resizeTex: bool,
     relativeMouse: bool = false,
-    viewIds: [4]?ViewportId = .{null} ** 4,
+    viewIds: FixedList(ViewportId, rc.MAX_VIEWPORTS_PER_WINDOW) = .{},
 
-    pub fn init(windowProps: sdl.SDL_PropertiesID, extent: vk.VkExtent2D, resizeTex: bool, viewIds: [4]?ViewportId, name: []const u8) !Window {
+    pub fn init(windowProps: sdl.SDL_PropertiesID, extent: vk.VkExtent2D, resizeTex: bool, viewIds: []const ViewportId, name: []const u8) !Window {
         const winHandle = sdl.SDL_CreateWindowWithProperties(windowProps) orelse {
             std.log.err("SDL_CreateWindowWithProperties failed: {s}\n", .{sdl.SDL_GetError()});
             return error.WindowInitFailed;
@@ -31,8 +32,9 @@ pub const Window = struct {
             .extent = extent,
             .id = .id(windowId),
             .resizeTex = resizeTex,
-            .viewIds = viewIds,
         };
+
+        try window.viewIds.appendSlice(viewIds);
 
         window.extent = window.getPixelExtent();
         return window;

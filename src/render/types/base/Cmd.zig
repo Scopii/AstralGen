@@ -149,7 +149,7 @@ pub const Cmd = struct {
 
     pub fn startTimer(self: *Cmd, pipeStage: vhE.PipeStage, name: []const u8, typ: @FieldType(QueryPair, "typ")) ?u8 {
         if (self.timeQueryPool) |qPool| {
-            const queryPairs: u8 = @intCast(self.timeQueries.getLength());
+            const queryPairs: u8 = @intCast(self.timeQueries.getLen());
             if (queryPairs >= rc.GPU_TIME_QUERYS) {
                 std.debug.print("GPU Querys Pairs full\n", .{});
                 return null;
@@ -218,7 +218,7 @@ pub const Cmd = struct {
 
             const ticks = frameEnd - frameStart;
             const gpuFrameMs = (@as(f64, @floatFromInt(ticks)) * timestampPeriod) / 1_000_000.0;
-            std.debug.print("GPU Frame {} (FlightID {}) ({}/{} Queries)\n", .{ self.frame, self.flightId, self.timeQueries.getLength(), rc.GPU_TIME_QUERYS });
+            std.debug.print("GPU Frame {} (FlightID {}) ({}/{} Queries)\n", .{ self.frame, self.flightId, self.timeQueries.getLen(), rc.GPU_TIME_QUERYS });
             std.debug.print("{d:.3} ms ({d:.1} FPS) ({} GPU Ticks):\n", .{ gpuFrameMs, 1000.0 / gpuFrameMs, ticks });
 
             var untrackedMs: f64 = gpuFrameMs;

@@ -1,9 +1,9 @@
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
 
 pub const RenderGraphData = struct {
-    manualPasses: LinkedIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    manualPasses: LinkedMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     passLoad: @import("1_PassLoad.zig").PassLoadData = .{},
     outputLoad: @import("2_OutputLoad.zig").OutputLoadData = .{},

@@ -3,7 +3,7 @@ const CompositeNode = @import("../render/types/pass/RenderNode.zig").CompositeNo
 const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
 const GraphCompositeNode = @import("../renderGraph/components.zig").GraphCompositeNode;
 const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const WindowData = @import("../window/WindowData.zig").WindowData;
 const OutputLoadData = @import("2_OutputLoad.zig").OutputLoadData;
@@ -17,10 +17,10 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const CompositeData = struct {
-    passExtents: SimpleIdMap(struct { width: u32, height: u32 }, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
-    composites: FixedList(CompositeNode, rc.MAX_WINDOWS * 4) = .{},
+    passExtents: SimpleMap(struct { width: u32, height: u32 }, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    composites: FixedList(CompositeNode, rc.MAX_COMPOSITES) = .{},
 
-    compositeGraph: FixedList(GraphCompositeNode, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
+    compositeGraph: FixedList(GraphCompositeNode, rc.MAX_RENDER_GRAPH_NODES) = .{},
 };
 
 pub const CompositeSys = struct {
@@ -42,34 +42,32 @@ pub const CompositeSys = struct {
         // Check every Window
         for (windowData.activeWindows.constSlice()) |window| {
             // Check every Viewport
-            for (window.viewIds) |viewId| {
-                if (viewId) |viewportId| {
-                    const viewport = viewportData.viewports.getByKey(viewportId.val());
+            for (window.viewIds.constSlice()) |viewId| {
+                const viewport = viewportData.viewports.getByKey(viewId);
 
-                    // Check every Composite String
-                    for (viewport.outputTuples) |outputTuple| {
-                        const outTexPassId = try registry.getTexturePassId(outputTuple.texName);
-                        const outPassId = try registry.getPassId(outputTuple.passName);
-                        const passDef = try registry.getPassById(outPassId);
+                // Check every Composite String
+                for (viewport.outputTuples.constSlice()) |outputTuple| {
+                    const outTexPassId = try registry.getTexturePassId(outputTuple.texName.get());
+                    const outPassId = try registry.getPassId(outputTuple.passName.get());
+                    const passDef = try registry.getPassById(outPassId);
 
-                        if (self.passExtents.isKeyUsed(outPassId) == false) self.passExtents.insert(outPassId, .{ .width = 0, .height = 0 });
-                        const passExtent = self.passExtents.getPtrByKey(outPassId);
+                    if (self.passExtents.isKeyUsed(outPassId) == false) self.passExtents.insert(outPassId, .{ .width = 0, .height = 0 });
+                    const passExtent = self.passExtents.getPtrByKey(outPassId);
 
-                        // Check for bigger Viewport Area:
-                        const viewWidth = viewport.calcViewWidth(window.extent.width);
-                        const scaledWidth = @as(f32, @floatFromInt(viewWidth)) * passDef.renderScaling;
-                        const scaledWidthInt: u32 = @intFromFloat(scaledWidth);
-                        if (scaledWidthInt > passExtent.width) passExtent.width = scaledWidthInt;
+                    // Check for bigger Viewport Area:
+                    const viewWidth = viewport.calcViewWidth(window.extent.width);
+                    const scaledWidth = @as(f32, @floatFromInt(viewWidth)) * passDef.renderScaling;
+                    const scaledWidthInt: u32 = @intFromFloat(scaledWidth);
+                    if (scaledWidthInt > passExtent.width) passExtent.width = scaledWidthInt;
 
-                        const viewHeight = viewport.calcViewHeight(window.extent.height);
-                        const scaledHeight = @as(f32, @floatFromInt(viewHeight)) * passDef.renderScaling;
-                        const scaledHeightInt: u32 = @intFromFloat(scaledHeight);
-                        if (scaledHeightInt > passExtent.height) passExtent.height = scaledHeightInt;
+                    const viewHeight = viewport.calcViewHeight(window.extent.height);
+                    const scaledHeight = @as(f32, @floatFromInt(viewHeight)) * passDef.renderScaling;
+                    const scaledHeightInt: u32 = @intFromFloat(scaledHeight);
+                    if (scaledHeightInt > passExtent.height) passExtent.height = scaledHeightInt;
 
-                        // Create Composite
-                        const composite = try createComposite(&viewport, outPassId, outTexPassId, window.id, window.extent.width, window.extent.height);
-                        try self.composites.append(composite);
-                    }
+                    // Create Composite
+                    const composite = try createComposite(&viewport, outPassId, outTexPassId, window.id, window.extent.width, window.extent.height);
+                    try self.composites.append(composite);
                 }
             }
         }
@@ -148,7 +146,7 @@ pub const CompositeSys = struct {
 
     fn createComposite(viewport: *const Viewport, pass: PassId, outputTexPassId: TexPassId, windowId: WindowId, windowWidth: u32, windowHeight: u32) !CompositeNode {
         return CompositeNode{
-            .name = try .string(viewport.name),
+            .name = try .string(viewport.name.get()),
             .passId = pass,
             .srcTexPassId = outputTexPassId,
             .windowId = windowId,

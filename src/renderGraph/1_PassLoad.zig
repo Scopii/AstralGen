@@ -2,9 +2,9 @@ const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").R
 const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
 const TexReference = @import("../renderGraph/components.zig").TexReference;
 const BufReference = @import("../renderGraph/components.zig").BufReference;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
 const Dependency = @import("../renderGraph/components.zig").Dependency;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
@@ -14,15 +14,15 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const PassLoadData = struct {
-    bufRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    bufRanges: LinkedMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     bufRefs: FixedList(BufReference, rc.PASS_MAX * rc.BUF_MAX) = .{},
-    bufDedupMap: SimpleIdMap(BufReference, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    bufDedupMap: SimpleMap(BufReference, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
 
-    texRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    texRanges: LinkedMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     texRefs: FixedList(TexReference, rc.PASS_MAX * rc.TEX_MAX) = .{},
-    texDedupMap: SimpleIdMap(TexReference, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    texDedupMap: SimpleMap(TexReference, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
-    dependencyRanges: LinkedIdMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    dependencyRanges: LinkedMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     dependencies: FixedList(Dependency, rc.PASS_MAX * rc.FRAME_GRAPH_PASS_DEPENDENCY_MAX) = .{},
 };
 

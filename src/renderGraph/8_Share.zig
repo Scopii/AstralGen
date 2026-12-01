@@ -2,8 +2,7 @@ const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").R
 const SharedTexture = @import("../renderGraph/components.zig").SharedTexture;
 const SharedBuffer = @import("../renderGraph/components.zig").SharedBuffer;
 const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
@@ -19,15 +18,15 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const ShareData = struct {
-    sharedBuffers: SimpleIdMap(SharedBuffer, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
-    sharedTextures: SimpleIdMap(SharedTexture, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    sharedBuffers: SimpleMap(SharedBuffer, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    sharedTextures: SimpleMap(SharedTexture, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     bufClears: FixedList(struct { bufPassId: BufPassId, passPosition: u16 }, rc.BUF_MAX) = .{},
-    bufClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
+    bufClearIndices: LinkedMap(PassRefRange, rc.MAX_RENDER_GRAPH_NODES, u16, rc.MAX_RENDER_GRAPH_NODES) = .{},
 
-    texAttClears: LinkedIdMap(PassId, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    texAttClears: LinkedMap(PassId, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
     texClears: FixedList(struct { texPassId: TexPassId, passPosition: u16 }, rc.TEX_MAX) = .{},
-    texClearIndices: LinkedMap(PassRefRange, rc.PASS_MAX + (rc.MAX_WINDOWS * 4), u16, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
+    texClearIndices: LinkedMap(PassRefRange, rc.MAX_RENDER_GRAPH_NODES, u16, rc.MAX_RENDER_GRAPH_NODES) = .{},
 };
 
 pub const ShareSys = struct {

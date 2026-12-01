@@ -5,7 +5,7 @@ const rc = @import("../.configs/renderConfig.zig");
 const Viewport = @import("Viewport.zig").Viewport;
 
 pub const ViewportData = struct {
-    viewports: LinkedMap(Viewport, rc.MAX_WINDOWS * 4, u32, rc.MAX_WINDOWS * 4) = .{},
-    activeViewportIds: LinkedMap(ViewportId, rc.MAX_WINDOWS * 4, u32, rc.MAX_WINDOWS * 4) = .{},
+    viewports: LinkedMap(Viewport, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
+    activeViewportIds: LinkedMap(ViewportId, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
     selectedViewportId: ?ViewportId = null,
 };

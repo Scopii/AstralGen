@@ -122,7 +122,7 @@ pub const RenderCompilerSys = struct {
     fn present(self: *RenderCompilerData) !void {
         const timerId = try startTimer(self, "Presentation", .Other);
 
-        for (0..self.swapchainStates.getLength()) |i| {
+        for (0..self.swapchainStates.getLen()) |i| {
             const windowId = self.swapchainStates.getKeyByIndex(@intCast(i));
             try self.renderedSwapchains.append(windowId);
             _ = try swapchainBarrier(self, windowId, .None, .None, .PresentSrc);

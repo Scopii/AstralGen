@@ -1,5 +1,5 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
@@ -9,7 +9,7 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const OutputLoadData = struct {
-    activePasses: SimpleIdMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    activePasses: SimpleMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 };
 
 pub const OutputLoadSys = struct {
@@ -18,11 +18,11 @@ pub const OutputLoadSys = struct {
 
         // Load Producing Passes of Each Viewports Output
         for (viewportData.activeViewportIds.getConstItems()) |viewportId| {
-            const viewport = viewportData.viewports.getByKey(viewportId.val());
+            const viewport = viewportData.viewports.getByKey(viewportId);
 
-            for (viewport.outputTuples) |outputTuple| {
-                const passId = try registry.getPassId(outputTuple.passName);
-                const texPassId = try registry.getTexturePassId(outputTuple.texName);
+            for (viewport.outputTuples.constSlice()) |outputTuple| {
+                const passId = try registry.getPassId(outputTuple.passName.get());
+                const texPassId = try registry.getTexturePassId(outputTuple.texName.get());
 
                 // Check if Range Exists
                 if (passLoad.texRanges.isKeyUsed(passId) == false) {
@@ -59,7 +59,7 @@ pub const OutputLoadSys = struct {
 
         // Backwards Traversal to activate all required Passes (activePasses is the BFS queue)
         var readIndex: u32 = 0;
-        while (readIndex < self.activePasses.getLength()) {
+        while (readIndex < self.activePasses.getLen()) {
             const passId = self.activePasses.getByIndex(readIndex);
             readIndex += 1;
 

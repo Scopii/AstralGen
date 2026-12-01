@@ -7,7 +7,7 @@ const std = @import("std");
 
 pub const RenderPrepSys = struct {
     pub fn extractEntities(ecs: *EntityData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
-        const entityCount = ecs.renderables.getLength();
+        const entityCount = ecs.renderables.getLen();
         if (entityCount == 0) return;
 
         // Allocate the dense array for this frame
@@ -36,6 +36,6 @@ pub const RenderPrepSys = struct {
         if (isDirty == false) return;
 
         // Send the packed array to the Renderer Queue
-        try assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("EntitySB") , .data = std.mem.sliceAsBytes(gpuDataArray) } });
+        try assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("EntitySB"), .data = std.mem.sliceAsBytes(gpuDataArray) } });
     }
 };

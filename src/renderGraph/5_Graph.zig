@@ -1,9 +1,8 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const ResourceVersion = @import("../renderGraph/components.zig").ResourceVersion;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const Dependency = @import("../renderGraph/components.zig").Dependency;
 const GraphNode = @import("../renderGraph/components.zig").GraphNode;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const OutputLoadData = @import("2_OutputLoad.zig").OutputLoadData;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
@@ -15,10 +14,10 @@ const std = @import("std");
 
 pub const GraphData = struct {
     dependencies: FixedList(Dependency, rc.PASS_MAX * rc.RESOURCE_MAX) = .{},
-    depDedupMap: SimpleIdMap(Dependency, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    depDedupMap: SimpleMap(Dependency, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
-    passDepCounters: LinkedIdMap(u16, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
-    graph: SimpleIdMap(GraphNode, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    passDepCounters: LinkedMap(u16, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    graph: SimpleMap(GraphNode, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 };
 
 pub const GraphSys = struct {
@@ -75,7 +74,7 @@ pub const GraphSys = struct {
                 std.debug.print("    {}. {s} -> {s}\n", .{ index, predName, succName });
             }
             std.debug.print("\n", .{});
-            for (0..self.passDepCounters.getLength()) |i| {
+            for (0..self.passDepCounters.getLen()) |i| {
                 const passDepCount = self.passDepCounters.getByIndex(@intCast(i));
                 const passId = self.passDepCounters.getKeyByIndex(@intCast(i));
                 const passName = try registry.getPassName(passId);
@@ -91,7 +90,7 @@ pub const GraphSys = struct {
         }
 
         var readIndex: u32 = 0;
-        while (readIndex < self.graph.getLength()) {
+        while (readIndex < self.graph.getLen()) {
             const pass = self.graph.getByIndex(readIndex);
             readIndex += 1;
             const nextLevel = pass.level + 2;
@@ -106,8 +105,8 @@ pub const GraphSys = struct {
         }
 
         // Graph Validation Check
-        const orderedCount = self.graph.getLength();
-        const totalCount = outputLoad.activePasses.getLength();
+        const orderedCount = self.graph.getLen();
+        const totalCount = outputLoad.activePasses.getLen();
 
         if (orderedCount != totalCount) {
             std.debug.print("ERROR: 5.GraphSys: {} of {} passes scheduled! Graph has a cycle\n", .{ orderedCount, totalCount });

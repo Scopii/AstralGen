@@ -57,10 +57,10 @@ pub const WindowSys = struct {
         rendererOutQueue.clear();
     }
 
-    pub fn update(windowData: *WindowData, inputData: *const InputData, windowQueue: *WindowQueue, rendererQueue: *RendererQueue, _: *MemoryManager) !void {
+    pub fn update(windowData: *WindowData, inputData: *const InputData, windowQueue: *WindowQueue, rendererQueue: *RendererQueue) !void {
         for (windowQueue.get()) |windowEvent| {
             switch (windowEvent) {
-                .addWindow => |inf| try addWindow(windowData, inf.title, inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds),
+                .addWindow => |inf| try addWindow(windowData, inf.title.getCString(), inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds.constSlice()),
             }
         }
         windowQueue.clear();
@@ -83,7 +83,7 @@ pub const WindowSys = struct {
         }
     }
 
-    fn addWindow(windowData: *WindowData, title: [:0]const u8, w: c_int, h: c_int, x: c_int, y: c_int, resize: bool, viewIds: [4]?ViewportId) !void {
+    fn addWindow(windowData: *WindowData, title: [:0]const u8, w: c_int, h: c_int, x: c_int, y: c_int, resize: bool, viewIds: []const ViewportId) !void {
         const props = windowData.windowProps;
         const flags = sdl.SDL_WINDOW_VULKAN | sdl.SDL_WINDOW_RESIZABLE | sdl.SDL_WINDOW_HIDDEN | sdl.SDL_WINDOW_TRANSPARENT; // | sdl.SDL_WINDOW_BORDERLESS
         _ = sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, @intCast(flags));

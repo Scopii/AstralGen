@@ -140,8 +140,8 @@ pub const DescriptorMan = struct {
 
         if (updates.isKeyUsed(descIndex)) return updates.getByKey(descIndex);
 
-        const texLen = self.texUpdates.getLength();
-        const bufLen = self.bufUpdates.getLength();
+        const texLen = self.texUpdates.getLen();
+        const bufLen = self.bufUpdates.getLen();
         const update = DescUpdate{ .mainIndex = texLen + bufLen, .specificIndex = if (T == Buffer) bufLen else texLen };
 
         updates.upsert(descIndex, update);
@@ -219,7 +219,7 @@ pub const DescriptorMan = struct {
     }
 
     pub fn updateDescriptors(self: *DescriptorMan, gpi: vk.VkDevice, flightId: u8) !void {
-        const count = self.bufUpdates.getLength() + self.texUpdates.getLength();
+        const count = self.bufUpdates.getLen() + self.texUpdates.getLen();
         if (count == 0) return;
 
         const start = if (rc.DESCRIPTOR_DEBUG == true) std.time.microTimestamp() else 0;

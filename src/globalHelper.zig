@@ -8,9 +8,10 @@ pub fn String(comptime capacity: u32, comptime default: []const u8) type {
             if (capacity < default.len) @compileError("String Length too small to fit Default");
         }
 
-        content: [capacity]u8 = init_content: {
-            var initial: [capacity]u8 = undefined;
+        content: [capacity + 1]u8 = init_content: {
+            var initial: [capacity + 1]u8 = undefined;
             @memcpy(initial[0..default.len], default[0..default.len]);
+            initial[default.len] = 0;
             break :init_content initial;
         },
         len: usize = default.len,
@@ -21,22 +22,29 @@ pub fn String(comptime capacity: u32, comptime default: []const u8) type {
             var self = Self{}; // Starts with default content
             self.len = newName.len;
             @memcpy(self.content[0..newName.len], newName);
+            self.content[self.len] = 0;
             return self;
         }
 
         pub fn fill(self: *Self, newString: []const u8) void {
-            self.len = if (newString.len > capacity) capacity else newString.len;
+            self.len = @min(newString.len, capacity);
             @memcpy(self.content[0..self.len], newString[0..self.len]);
+            self.content[self.len] = 0;
         }
 
         pub fn set(self: *Self, newString: []const u8) !void {
             if (newString.len > capacity) return error.StringCantFitNewString;
             self.len = newString.len;
             @memcpy(self.content[0..self.len], newString[0..self.len]);
+            self.content[self.len] = 0;
         }
 
         pub fn get(self: *const Self) []const u8 {
             return self.content[0..self.len];
+        }
+
+        pub fn getCString(self: *const Self) [:0]const u8 {
+            return self.content[0..self.len :0];
         }
     };
 }
@@ -50,7 +58,7 @@ pub fn Id(comptime Int: type, comptime tag: anytype, comptime max: Int) type {
         }
 
         pub fn id(integer: Int) IdSelf {
-            std.debug.assert(integer < max); 
+            std.debug.assert(integer < max);
             return @enumFromInt(integer);
         }
 

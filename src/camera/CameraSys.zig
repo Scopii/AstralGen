@@ -37,8 +37,8 @@ pub const CameraSys = struct {
         var activeCamId: ?u32 = null;
 
         if (viewportData.selectedViewportId) |viewId| {
-            if (viewportData.viewports.isKeyUsed(viewId.val())) {
-                const viewport = viewportData.viewports.getByKey(viewId.val());
+            if (viewportData.viewports.isKeyUsed(viewId)) {
+                const viewport = viewportData.viewports.getByKey(viewId);
                 if (viewport.viewCamEntityId) |entityId| activeCamId = entityId.val();
             }
         }

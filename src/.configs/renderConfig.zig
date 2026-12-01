@@ -80,13 +80,18 @@ pub const EARLY_GPU_WAIT = true; // (Reflex Mode)
 pub const MAX_IN_FLIGHT: u16 = 2; // (Frames)
 pub const DESIRED_SWAPCHAIN_IMAGES: u8 = 3;
 pub const DISPLAY_MODE = vk.VK_PRESENT_MODE_IMMEDIATE_KHR; //vk.VK_PRESENT_MODE_IMMEDIATE_KHR
+pub const INITIAL_SWAPCHAIN_COLOR: ClearColor = .{ .R = 0.0, .G = 0.0, .B = 0.1, .A = 1.0 };
+pub const COMPOSITE_TEX_STRETCH = false;
+
 pub const MAX_WINDOWS = 8; // Shouldnt be too large!
 pub const MAX_WINDOW_KEYSPACE = MAX_WINDOWS + 32; // Leniency for higher SDL Keys
-pub const COMPOSITE_TEX_STRETCH = false;
-pub const COMPOSITE_COUNT_PER_WINDOW = 4;
-pub const COMPOSITE_COUNT_TOTAL = MAX_WINDOWS * COMPOSITE_COUNT_PER_WINDOW;
-pub const VIEWPORT_COUNT_PER_WINDOW = 4;
-pub const INITIAL_SWAPCHAIN_COLOR: ClearColor = .{ .R = 0.0, .G = 0.0, .B = 0.1, .A = 1.0 };
+
+pub const MAX_COMPOSITES_PER_VIEWPORT = 4;
+pub const MAX_COMPOSITES = MAX_WINDOWS * MAX_COMPOSITES_PER_VIEWPORT * MAX_COMPOSITES_PER_VIEWPORT;
+pub const MAX_VIEWPORTS_PER_WINDOW = 4;
+pub const MAX_VIEWPORTS = MAX_WINDOWS * MAX_VIEWPORTS_PER_WINDOW;
+
+pub const MAX_RENDER_GRAPH_NODES = PASS_MAX + MAX_COMPOSITES;
 
 // Resource Information
 pub const BUF_MAX = 63;

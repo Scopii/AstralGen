@@ -1,8 +1,7 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const GraphMemoryNode = @import("../renderGraph/components.zig").GraphMemoryNode;
 const PassRefRange = @import("../renderGraph/components.zig").PassRefRange;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const Lifetime = @import("../renderGraph/components.zig").Lifetime;
@@ -18,10 +17,10 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const OptimizerData = struct {
-    bufLevelLifetimes: LinkedIdMap(Lifetime, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
-    texLevelLifetimes: LinkedIdMap(Lifetime, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    bufLevelLifetimes: LinkedMap(Lifetime, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texLevelLifetimes: LinkedMap(Lifetime, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
-    graphMemNodes: FixedList(GraphMemoryNode, rc.PASS_MAX + (rc.MAX_WINDOWS * 4)) = .{},
+    graphMemNodes: FixedList(GraphMemoryNode, rc.MAX_RENDER_GRAPH_NODES) = .{},
 };
 
 pub const OptimizerSys = struct {
@@ -39,7 +38,7 @@ pub const OptimizerSys = struct {
         self.texLevelLifetimes.clear();
         self.graphMemNodes.clear();
 
-        for (0..resource.transientBufDescs.getLength()) |index| {
+        for (0..resource.transientBufDescs.getLen()) |index| {
             const bufPassId = resource.transientBufDescs.getKeyByIndex(@intCast(index));
             const bufTimeline = timeline.bufTimeline.getByKey(bufPassId);
 
@@ -52,7 +51,7 @@ pub const OptimizerSys = struct {
             self.bufLevelLifetimes.insert(bufPassId, Lifetime{ .earliest = firstNode.level, .latest = lastNode.level });
         }
 
-        for (0..resource.transientTexDescs.getLength()) |index| {
+        for (0..resource.transientTexDescs.getLen()) |index| {
             const texPassId = resource.transientTexDescs.getKeyByIndex(@intCast(index));
             const texTimeline = timeline.texTimeline.getByKey(texPassId);
 

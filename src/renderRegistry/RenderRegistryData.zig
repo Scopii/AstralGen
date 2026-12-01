@@ -1,6 +1,6 @@
 const PassDefinition = @import("../render/types/pass/PassDefinition.zig").PassDefinition;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const Pass = @import("../render/types/pass/PassDefinition.zig").Pass;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
@@ -23,11 +23,11 @@ pub const RenderRegistryData = struct {
     bufNames: [rc.BUF_MAX]String(30, "BUFFER_NAME_EMPTY") = @splat(.{}),
     texNames: [rc.TEX_MAX]String(30, "TEXTURE_NAME_EMPTY") = @splat(.{}),
 
-    bufDefinitions: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
-    texDefinitions: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    bufDefinitions: LinkedMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texDefinitions: LinkedMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     passIdMap: std.StringHashMap(PassId) = undefined, // How should do it correctly ??
-    passes: LinkedIdMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    passes: LinkedMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     passNames: [rc.PASS_MAX]String(30, "PASS_NAME_EMPTY") = @splat(.{}),
 
     pub fn getPassName(self: *const RenderRegistryData, passId: PassId) ![]const u8 {

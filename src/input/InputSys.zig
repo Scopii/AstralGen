@@ -19,7 +19,6 @@ pub const KeyMapping = struct {
 };
 
 pub const SDL_KEY_MAX = 512;
-pub const SDL_MOUSE_MAX = 24;
 
 pub const InputSys = struct {
     pub fn update(inputData: *InputData, inputQueue: *InputQueue) void {
@@ -28,7 +27,7 @@ pub const InputSys = struct {
         for (inputQueue.get()) |inputEvent| {
             switch (inputEvent) {
                 .keyEvent => |keyEvent| {
-                    if (inputData.keyStates.isIndexValid(keyEvent.key) == false) {
+                    if (inputData.keyStates.isKeyValid(keyEvent.key) == false) {
                         std.debug.print("Key {} Invalid\n", .{keyEvent.key});
                         continue;
                     }
@@ -57,7 +56,7 @@ pub const InputSys = struct {
         for (ac.keyMap) |assignment| {
             const actualKey = switch (assignment.device) {
                 .keyboard => assignment.key,
-                .mouse => assignment.key + SDL_KEY_MAX,
+                .mouse => assignment.key + InputData.SDL_KEY_MAX,
             };
             // If key is valid check if value at key is same as assignment state
             if (inputData.keyStates.isKeyUsed(actualKey) == true) {

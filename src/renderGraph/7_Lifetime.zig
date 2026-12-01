@@ -1,7 +1,7 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const BufLifetime = @import("../renderGraph/components.zig").BufLifetime;
 const TexLifetime = @import("../renderGraph/components.zig").TexLifetime;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
@@ -14,8 +14,8 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const LifetimeData = struct {
-    bufLifetimeMap: LinkedIdMap(BufLifetime, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
-    texLifetimeMap: LinkedIdMap(TexLifetime, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    bufLifetimeMap: LinkedMap(BufLifetime, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    texLifetimeMap: LinkedMap(TexLifetime, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     bufLifetimes: FixedList(BufLifetime, rc.BUF_MAX) = .{},
     texLifetimes: FixedList(TexLifetime, rc.TEX_MAX) = .{},

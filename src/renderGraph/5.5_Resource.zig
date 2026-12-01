@@ -1,9 +1,9 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const TexReference = @import("../renderGraph/components.zig").TexReference;
 const BufReference = @import("../renderGraph/components.zig").BufReference;
-const SimpleIdMap = @import("../.structures/SimpleIdMap.zig").SimpleIdMap;
-const LinkedIdMap = @import("../.structures/LinkedIdMap.zig").LinkedIdMap;
 const Dependency = @import("../renderGraph/components.zig").Dependency;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const OutputLoadData = @import("2_OutputLoad.zig").OutputLoadData;
@@ -16,11 +16,11 @@ const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
 pub const ResourceData = struct {
-    transientBufDescs: LinkedIdMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
-    bufDedupMap: SimpleIdMap(void, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    transientBufDescs: LinkedMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    bufDedupMap: SimpleMap(void, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
 
-    transientTexDescs: LinkedIdMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
-    texDedupMap: SimpleIdMap(void, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    transientTexDescs: LinkedMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    texDedupMap: SimpleMap(void, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 };
 
 pub const ResourceSys = struct {

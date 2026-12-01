@@ -119,122 +119,44 @@ pub const App = struct {
             .{ .bufName = "DebugCamUB", .near = 0.1, .far = 300, .fov = 110 },
         );
 
-        self.data.viewport.viewports.upsert(10, Viewport{
-            .name = "DepthView",
-            .renderCamEntityId = mainCamId,
-            .viewCamEntityId = debugCamId,
-            .areaX = 0,
-            .areaY = 0,
-            .areaWidth = 1,
-            .areaHeight = 1,
-            .outputTuples = &.{
-                .{ .texName = "DepthViewTex", .passName = "DepthView" },
-            },
-        });
+        var viewport1 = Viewport{ .name = try .string("DepthView"), .renderCamEntityId = mainCamId, .viewCamEntityId = debugCamId, .areaX = 0, .areaY = 0, .areaWidth = 1, .areaHeight = 1 };
+        try viewport1.outputTuples.append(.{ .texName = try .string("DepthViewTex"), .passName = try .string("DepthView") });
+        self.data.viewport.viewports.upsert(.id(10), viewport1);
 
-        self.windowQueue.append(.{
-            .addWindow = .{
-                .title = "Depth Window",
-                .w = 16 * 55,
-                .h = 9 * 55,
-                .x = (1920 / 2) / 1 - 10,
-                .y = 40,
-                .resize = true,
-                .viewIds = [4]?ic.ViewportId{ .id(10), null, null, null },
-            },
-        });
+        var addWindow1 = WindowQueue.AddWindowEvent{ .title = try .string("Depth Window"), .w = 16 * 55, .h = 9 * 55, .x = (1920 / 2) / 1 - 10, .y = 40, .resize = true };
+        try addWindow1.viewIds.appendSlice(&.{.id(10)});
+        self.windowQueue.append(.{ .addWindow = addWindow1 });
 
-        self.data.viewport.viewports.upsert(1, Viewport{
-            .name = "MainWindow",
-            .renderCamEntityId = mainCamId,
-            .viewCamEntityId = mainCamId,
-            .areaX = 0.0,
-            .areaY = 0.0,
-            .areaWidth = 1.0,
-            .areaHeight = 1.0,
-            .outputTuples = &.{
-                .{ .texName = "RayMarchTex", .passName = "CompRayMarch" },
-            },
-        });
+        var viewport2 = Viewport{ .name = try .string("MainWindow"), .renderCamEntityId = mainCamId, .viewCamEntityId = mainCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 1.0, .areaHeight = 1.0 };
+        try viewport2.outputTuples.append(.{ .texName = try .string("RayMarchTex"), .passName = try .string("CompRayMarch") });
+        self.data.viewport.viewports.upsert(.id(1), viewport2);
 
-        self.windowQueue.append(.{
-            .addWindow = .{
-                .title = "Main Window",
-                .w = 16 * 55,
-                .h = 9 * 55,
-                .x = 60,
-                .y = 1080 / 2 - 260,
-                .resize = true,
-                .viewIds = [4]?ic.ViewportId{ .id(1), null, null, null },
-            },
-        });
+        var addWindow2 = WindowQueue.AddWindowEvent{ .title = try .string("Main Window"), .w = 16 * 55, .h = 9 * 55, .x = 60, .y = 1080 / 2 - 260, .resize = true };
+        try addWindow2.viewIds.appendSlice(&.{.id(1)});
+        self.windowQueue.append(.{ .addWindow = addWindow2 });
 
-        self.data.viewport.viewports.upsert(2, Viewport{
-            .name = "Top Right",
-            .renderCamEntityId = mainCamId,
-            .viewCamEntityId = mainCamId,
-            .areaX = 0.5,
-            .areaY = 0.0,
-            .areaWidth = 0.5,
-            .areaHeight = 0.5,
-            .outputTuples = &.{
-                .{ .texName = "GridTex", .passName = "QuantGridMain" },
-            },
-        });
+        var viewport3 = Viewport{ .name = try .string("Top Right"), .renderCamEntityId = mainCamId, .viewCamEntityId = mainCamId, .areaX = 0.5, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
+        try viewport3.outputTuples.append(.{ .texName = try .string("GridTex"), .passName = try .string("QuantGridMain") });
+        self.data.viewport.viewports.upsert(.id(2), viewport3);
 
-        self.data.viewport.viewports.upsert(3, Viewport{
-            .name = "Top Left",
-            .renderCamEntityId = mainCamId,
-            .viewCamEntityId = debugCamId,
-            .areaX = 0.0,
-            .areaY = 0.0,
-            .areaWidth = 0.5,
-            .areaHeight = 0.5,
-            .outputTuples = &.{
-                .{ .texName = "DebugGridTex", .passName = "QuantGridDebug" },
-                .{ .texName = "DebugGridTex", .passName = "EditorGridGridDebug" },
-            },
-        });
+        var viewport4 = Viewport{ .name = try .string("Top Left"), .renderCamEntityId = mainCamId, .viewCamEntityId = debugCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
+        try viewport4.outputTuples.append(.{ .texName = try .string("DebugGridTex"), .passName = try .string("QuantGridDebug") });
+        try viewport4.outputTuples.append(.{ .texName = try .string("DebugGridTex"), .passName = try .string("EditorGridGridDebug") });
+        self.data.viewport.viewports.upsert(.id(3), viewport4);
 
-        self.data.viewport.viewports.upsert(4, Viewport{
-            .name = "Bot Left",
-            .renderCamEntityId = mainCamId,
-            .viewCamEntityId = debugCamId,
-            .areaX = 0.0,
-            .areaY = 0.5,
-            .areaWidth = 0.5,
-            .areaHeight = 0.5,
-            .outputTuples = &.{
-                .{ .texName = "DebugPlaneTex", .passName = "QuantPlaneDebug" },
-                .{ .texName = "DebugPlaneTex", .passName = "FrustumView" },
-                .{ .texName = "DebugPlaneTex", .passName = "EditorGridPlaneDebug" },
-            },
-        });
+        var viewport5 = Viewport{ .name = try .string("Bot Left"), .renderCamEntityId = mainCamId, .viewCamEntityId = debugCamId, .areaX = 0.0, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
+        try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("QuantPlaneDebug") });
+        try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("FrustumView") });
+        try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("EditorGridPlaneDebug") });
+        self.data.viewport.viewports.upsert(.id(4), viewport5);
 
-        self.data.viewport.viewports.upsert(5, Viewport{
-            .name = "Bot Right",
-            .renderCamEntityId = mainCamId,
-            .viewCamEntityId = mainCamId,
-            .areaX = 0.5,
-            .areaY = 0.5,
-            .areaWidth = 0.5,
-            .areaHeight = 0.5,
-            .outputTuples = &.{
-                .{ .texName = "PlaneTex", .passName = "QuantPlaneMain" },
-            },
-        });
+        var viewport6 = Viewport{ .name = try .string("Bot Right"), .renderCamEntityId = mainCamId, .viewCamEntityId = mainCamId, .areaX = 0.5, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
+        try viewport6.outputTuples.append(.{ .texName = try .string("PlaneTex"), .passName = try .string("QuantPlaneMain") });
+        self.data.viewport.viewports.upsert(.id(5), viewport6);
 
-        self.windowQueue.append(.{
-            .addWindow = .{
-                .title = "Debug Window",
-                .w = 16 * 55,
-                .h = 9 * 55,
-                .x = 1920 / 2 - 10,
-                .y = 1080 / 2 + 40,
-                .resize = true,
-                .viewIds = [4]?ic.ViewportId{ .id(3), .id(2), .id(4), .id(5) },
-            },
-        });
+        var addWindow3 = WindowQueue.AddWindowEvent{ .title = try .string("Debug Window"), .w = 16 * 55, .h = 9 * 55, .x = 1920 / 2 - 10, .y = 1080 / 2 + 40, .resize = true };
+        try addWindow3.viewIds.appendSlice(&.{ .id(3), .id(2), .id(4), .id(5) });
+        self.windowQueue.append(.{ .addWindow = addWindow3 });
     }
 
     pub fn setupResources(self: *App) !void {
@@ -311,7 +233,7 @@ pub const App = struct {
                 InputSys.update(&self.data.input, &self.inputQueue);
                 try InputSys.convert(&self.data.input, &self.rendererQueue);
 
-                try WindowSys.update(&self.data.window, &self.data.input, &self.windowQueue, &self.rendererQueue, self.memoryMan);
+                try WindowSys.update(&self.data.window, &self.data.input, &self.windowQueue, &self.rendererQueue);
 
                 try WindowSys.updateActiveWindows(&self.data.window);
 

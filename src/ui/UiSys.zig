@@ -38,9 +38,9 @@ pub const UiSys = struct {
 
     fn processTextures(ui: *UiData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         if (!ui.initialized) return;
-        if (ui.contexts.getLength() == 0) return; // at least one window context to access shared atlas
+        if (ui.contexts.getLen() == 0) return; // at least one window context to access shared atlas
 
-        ig.igui_set_current_context(@ptrCast(ui.contexts.getFirst()));
+        ig.igui_set_current_context(@ptrCast(ui.contexts.getConstItems()[0]));
         const texData = zgui.io.getFontsTexRef().tex_data orelse {
             std.debug.print("UI: texData is null\n", .{});
             return;
@@ -166,48 +166,46 @@ pub const UiSys = struct {
         }
 
         // Viewports:
-        for (window.viewIds) |viewIdOpt| {
-            if (viewIdOpt) |viewId| {
-                if (data.viewport.viewports.isKeyUsed(viewId.val()) == false) continue;
+        for (window.viewIds.constSlice()) |viewId| {
+            if (data.viewport.viewports.isKeyUsed(viewId) == false) continue;
 
-                const viewport = data.viewport.viewports.getByKey(viewId.val());
-                // Viewport Border
-                const viewX = @as(f32, @floatFromInt(viewport.calcViewX(@intFromFloat(width))));
-                const viewY = @as(f32, @floatFromInt(viewport.calcViewY(@intFromFloat(height))));
-                const viewWidth = @as(f32, @floatFromInt(viewport.calcViewWidth(@intFromFloat(width))));
-                const viewHeight = @as(f32, @floatFromInt(viewport.calcViewHeight(@intFromFloat(height))));
+            const viewport = data.viewport.viewports.getByKey(viewId);
+            // Viewport Border
+            const viewX = @as(f32, @floatFromInt(viewport.calcViewX(@intFromFloat(width))));
+            const viewY = @as(f32, @floatFromInt(viewport.calcViewY(@intFromFloat(height))));
+            const viewWidth = @as(f32, @floatFromInt(viewport.calcViewWidth(@intFromFloat(width))));
+            const viewHeight = @as(f32, @floatFromInt(viewport.calcViewHeight(@intFromFloat(height))));
 
-                drawList.addRect(.{
-                    .pmin = .{ viewX, viewY },
-                    .pmax = .{ viewX + viewWidth, viewY + viewHeight },
-                    .col = zgui.colorConvertFloat4ToU32(.{ 0.3, 0.3, 0.3, 1.0 }),
-                    .thickness = 1.0,
-                });
+            drawList.addRect(.{
+                .pmin = .{ viewX, viewY },
+                .pmax = .{ viewX + viewWidth, viewY + viewHeight },
+                .col = zgui.colorConvertFloat4ToU32(.{ 0.3, 0.3, 0.3, 1.0 }),
+                .thickness = 1.0,
+            });
 
-                for (viewport.outputTuples, 0..) |outputTuple, i| {
-                    const passHeight = 100 + (i * 20);
-                    const castedHeight: f32 = @floatFromInt(passHeight);
+            for (viewport.outputTuples.constSlice(), 0..) |outputTuple, i| {
+                const passHeight = 100 + (i * 20);
+                const castedHeight: f32 = @floatFromInt(passHeight);
 
-                    drawList.addTextUnformatted(
-                        .{ viewX + 10, viewY + castedHeight },
-                        zgui.colorConvertFloat4ToU32(.{ 0.9, 0.8, 0.7, 1.0 }),
-                        outputTuple.passName,
-                    );
-                    const passNameLen: f32 = @floatFromInt(outputTuple.passName.len);
-                    drawList.addTextUnformatted(
-                        .{ viewX + 10 + (passNameLen * 8), viewY + castedHeight },
-                        zgui.colorConvertFloat4ToU32(.{ 0.7, 0.8, 0.9, 1.0 }),
-                        outputTuple.texName,
-                    );
-                }
-
-                // Viewport Name
                 drawList.addTextUnformatted(
-                    .{ viewX + 10, viewY + viewHeight - 20 },
-                    zgui.colorConvertFloat4ToU32(.{ 0.8, 0.8, 0.8, 1.0 }),
-                    viewport.name,
+                    .{ viewX + 10, viewY + castedHeight },
+                    zgui.colorConvertFloat4ToU32(.{ 0.9, 0.8, 0.7, 1.0 }),
+                    outputTuple.passName.get(),
+                );
+                const passNameLen: f32 = @floatFromInt(outputTuple.passName.len);
+                drawList.addTextUnformatted(
+                    .{ viewX + 10 + (passNameLen * 8), viewY + castedHeight },
+                    zgui.colorConvertFloat4ToU32(.{ 0.7, 0.8, 0.9, 1.0 }),
+                    outputTuple.texName.get(),
                 );
             }
+
+            // Viewport Name
+            drawList.addTextUnformatted(
+                .{ viewX + 10, viewY + viewHeight - 20 },
+                zgui.colorConvertFloat4ToU32(.{ 0.8, 0.8, 0.8, 1.0 }),
+                viewport.name.get(),
+            );
         }
         zgui.end();
         zgui.popStyleColor(.{ .count = 4 });
