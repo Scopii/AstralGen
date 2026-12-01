@@ -35,7 +35,7 @@ pub const RenderGraphSys = struct {
         const viewportUpdate = self.viewportUpdateTracker != viewportData.updateCounter;
         const windowUpdate = self.windowUpdateTracker != windowData.updateCounter;
 
-        if (registryUpdate) {
+        if (registryUpdate or debug) {
             self.registryUpdateTracker = renderRegistry.updateCounter;
 
             const start0 = std.time.nanoTimestamp();
@@ -43,7 +43,7 @@ pub const RenderGraphSys = struct {
             if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: PassLoadSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start0)) / 1_000.0});
         }
 
-        if (registryUpdate or viewportUpdate or windowUpdate) {
+        if (registryUpdate or viewportUpdate or windowUpdate or debug) {
             self.viewportUpdateTracker = viewportData.updateCounter;
             self.windowUpdateTracker = windowData.updateCounter;
 

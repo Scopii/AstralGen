@@ -198,7 +198,7 @@ pub const Cmd = struct {
     pub fn printTimeResults(self: *Cmd, gpi: vk.VkDevice, timestampPeriod: f32) !void {
         if (self.timeQueryPool) |qPool| {
             const count = self.timeQueryCounter;
-            if (count == 0 or count > rc.GPU_TIME_QUERYS * 2) {
+            if (count == 0 or count > rc.GPU_TIME_QUERYS * 2 or self.timeQueries.getLen() == 0) {
                 std.debug.print("No Querys in Cmd to print\n", .{});
                 return;
             }
@@ -207,29 +207,69 @@ pub const Cmd = struct {
             const flags = vk.VK_QUERY_RESULT_64_BIT; // | vk.VK_QUERY_RESULT_WAIT_BIT
             try vhF.check(vk.vkGetQueryPoolResults(gpi, qPool, 0, count, @sizeOf(@TypeOf(results)), &results, @sizeOf(u64), flags), "Failed getting Cmd Queries");
 
-            const frameStartIndex = self.timeQueries.getByIndex(0).startIndex;
-            const frameStart = results[frameStartIndex];
+            const Interval = struct { start: u64, end: u64 };
+            var intervals: [rc.GPU_TIME_QUERYS]Interval = undefined;
+            var intervalCount: usize = 0;
+
+            var frameStart: u64 = std.math.maxInt(u64);
             var frameEnd: u64 = 0;
+            var sumTicks: u64 = 0;
 
             for (self.timeQueries.getItems()) |query| {
-                const endTime = results[query.endIndex];
-                if (endTime > frameEnd) frameEnd = endTime;
+                const startTick = results[query.startIndex];
+                const endTick = @max(results[query.endIndex], startTick);
+                frameStart = @min(frameStart, startTick);
+                frameEnd = @max(frameEnd, endTick);
+                sumTicks += (endTick - startTick);
+                intervals[intervalCount] = .{ .start = startTick, .end = endTick };
+                intervalCount += 1;
             }
 
-            const ticks = frameEnd - frameStart;
-            const gpuFrameMs = (@as(f64, @floatFromInt(ticks)) * timestampPeriod) / 1_000_000.0;
+            // Sort intervals by startTick to merge overlaps
+            for (1..intervalCount) |i| {
+                const key = intervals[i];
+                var j = i;
+                while (j > 0 and intervals[j - 1].start > key.start) : (j -= 1) {
+                    intervals[j] = intervals[j - 1];
+                }
+                intervals[j] = key;
+            }
+
+            var coveredTicks: u64 = 0;
+            var curStart = intervals[0].start;
+            var curEnd = intervals[0].end;
+            for (intervals[1..intervalCount]) |iv| {
+                if (iv.start <= curEnd) {
+                    curEnd = @max(curEnd, iv.end);
+                } else {
+                    coveredTicks += (curEnd - curStart);
+                    curStart = iv.start;
+                    curEnd = iv.end;
+                }
+            }
+            coveredTicks += (curEnd - curStart);
+
+            const nsPerTick: f64 = @floatCast(timestampPeriod);
+            const totalTicks = frameEnd - frameStart;
+            const untrackedTicks = totalTicks - coveredTicks;
+            const overlapTicks = sumTicks - coveredTicks;
+
+            const gpuFrameMs = (@as(f64, @floatFromInt(totalTicks)) * nsPerTick) / 1_000_000.0;
+            const untrackedMs = (@as(f64, @floatFromInt(untrackedTicks)) * nsPerTick) / 1_000_000.0;
+            const overlapMs = (@as(f64, @floatFromInt(overlapTicks)) * nsPerTick) / 1_000_000.0;
+            const denomMs = if (gpuFrameMs > 0.0) gpuFrameMs else 1.0;
+
             std.debug.print("GPU Frame {} (FlightID {}) ({}/{} Queries)\n", .{ self.frame, self.flightId, self.timeQueries.getLen(), rc.GPU_TIME_QUERYS });
-            std.debug.print("{d:.3} ms ({d:.1} FPS) ({} GPU Ticks):\n", .{ gpuFrameMs, 1000.0 / gpuFrameMs, ticks });
-
-            var untrackedMs: f64 = gpuFrameMs;
+            std.debug.print("{d:.3} ms ({d:.1} FPS) ({} GPU Ticks) | Overlap: {d:.3} ms:\n", .{ gpuFrameMs, 1000.0 / denomMs, totalTicks, overlapMs });
 
             for (self.timeQueries.getItems()) |query| {
-                const diff = results[query.endIndex] - results[query.startIndex];
-                const gpuQueryMs = (@as(f64, @floatFromInt(diff)) * timestampPeriod) / 1_000_000.0;
-                untrackedMs -= gpuQueryMs;
-                std.debug.print(" - {d:.3} ms ({d:5.2} %) {}: {s}\n", .{ gpuQueryMs, (gpuQueryMs / gpuFrameMs) * 100, query.typ, query.name.constSlice() });
+                const startTick = results[query.startIndex];
+                const endTick = @max(results[query.endIndex], startTick);
+                const startOffMs = (@as(f64, @floatFromInt(startTick - frameStart)) * nsPerTick) / 1_000_000.0;
+                const durMs = (@as(f64, @floatFromInt(endTick - startTick)) * nsPerTick) / 1_000_000.0;
+                std.debug.print(" - [+{d:.3} ms] {d:.3} ms ({d:5.2} %) {}: {s}\n", .{ startOffMs, durMs, (durMs / denomMs) * 100.0, query.typ, query.name.constSlice() });
             }
-            std.debug.print("Untracked {d:.3} ms ({d:5.2} %)\n", .{ untrackedMs + 0.00001, (untrackedMs / gpuFrameMs) * 100 + 0.00001 }); // + 0.00001 to avoid precision loss negative
+            std.debug.print("Untracked {d:.3} ms ({d:5.2} %)\n", .{ untrackedMs, (untrackedMs / denomMs) * 100.0 });
         }
     }
 

@@ -137,7 +137,6 @@ pub const ImageLayout = enum(vk.VkImageLayout) {
 
 pub const PipeStage = enum(vk.VkPipelineStageFlagBits2) { //( SHOULD BE CORRECT ORDER)
     None = vk.VK_PIPELINE_STAGE_2_NONE,
-    TopOfPipe = vk.VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
     Clear = vk.VK_PIPELINE_STAGE_2_CLEAR_BIT,
     Compute = vk.VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
     DrawIndirect = vk.VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,
@@ -153,7 +152,6 @@ pub const PipeStage = enum(vk.VkPipelineStageFlagBits2) { //( SHOULD BE CORRECT 
     AllGraphics = vk.VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
     Transfer = vk.VK_PIPELINE_STAGE_2_TRANSFER_BIT,
     AllCmds = vk.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-    BotOfPipe = vk.VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT,
     //more exist
 };
 

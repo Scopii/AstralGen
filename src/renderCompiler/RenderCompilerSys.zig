@@ -630,13 +630,13 @@ pub const RenderCompilerSys = struct {
 
     fn startTimer(self: *RenderCompilerData, name: []const u8, typ: QueryTyp) !u8 {
         const timerId = self.usedQueries;
-        try self.tempNodes.append(.{ .startTimer = .{ .name = try .string(name), .typ = typ, .pipeStage = .AllCmds, .queryId = timerId } });
+        try self.tempNodes.append(.{ .startTimer = .{ .name = try .string(name), .typ = typ, .pipeStage = .None, .queryId = timerId } });
         self.usedQueries += 1;
         return timerId;
     }
 
     fn endTimer(self: *RenderCompilerData, timerId: u8) !void {
-        try self.tempNodes.append(.{ .endTimer = .{ .pipeStage = .BotOfPipe, .queryId = timerId } });
+        try self.tempNodes.append(.{ .endTimer = .{ .pipeStage = .AllCmds, .queryId = timerId } });
     }
 
     fn startStats(self: *RenderCompilerData, name: []const u8) !void {

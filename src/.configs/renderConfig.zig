@@ -17,7 +17,7 @@ pub const ROBUST_VALIDATION = false;
 
 // Normal Profiling
 pub const GPU_TIMERS = true;
-pub const GPU_STATS = true;
+pub const GPU_STATS = false;
 
 pub const GPU_QUERY_INTERVAL = 1;
 pub const GPU_TIME_QUERYS = 63;
@@ -104,12 +104,7 @@ pub const SAMPLER_LINEAR_CLAMP_INDEX: u31 = 0;
 pub const SAMPLER_NEAREST_CLAMP_INDEX: u31 = 1;
 pub const SAMPLER_MAX: u32 = 2;
 
-pub const RENDERER_CONFIG = struct {
-
-};
-
-
-
+pub const RENDERER_CONFIG = struct {};
 
 //////////////// RESOURCE DESCRIPTIONS ///////////////
 

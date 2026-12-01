@@ -92,10 +92,10 @@ pub const CmdRecorder = struct {
         if (self.useGpuStats == true and frame % rc.GPU_QUERY_INTERVAL == 0) try cmd.enableStatsQuerys(self.gpi) else cmd.disableStatsQuerys(self.gpi);
         cmd.resetStatsQuerys();
 
-        const timeId = cmd.startTimer(.AllCmds, "Descriptor Heap Bind", .Other);
+        const timeId = cmd.startTimer(.None, "Descriptor Heap Bind", .Other);
         cmd.bindDescriptorHeap(resMan.descMan.descHeap.gpuAddress, resMan.descMan.descHeap.size, resMan.descMan.driverReservedSize);
         cmd.bindSamplerHeap(resMan.descMan.samplerHeap.gpuAddress, resMan.descMan.samplerHeap.size, resMan.descMan.samplerReservedSize);
-        cmd.endTimer(.BotOfPipe, timeId);
+        cmd.endTimer(.AllCmds, timeId);
 
         try self.recordNodes(cmd, renderNodes, resMan, shaderMan, swapMan, pushData);
 
@@ -109,36 +109,36 @@ pub const CmdRecorder = struct {
 
         const fullTransfers = resUpdater.getFullUpdates(cmd.flightId);
         if (fullTransfers.len != 0) {
-            const timeId = cmd.startTimer(.AllCmds, "Full Transfers", .Other);
+            const timeId = cmd.startTimer(.None, "Full Transfers", .Other);
 
             for (fullTransfers) |transfer| {
                 const buffer = try resMan.getBuf(transfer.dstResId);
                 cmd.copyBuffer(stagingBuf, transfer, buffer.handle);
             }
-            cmd.endTimer(.BotOfPipe, timeId);
+            cmd.endTimer(.AllCmds, timeId);
         }
 
         const partialTransfers = resUpdater.getSegmentUpdates(cmd.flightId);
         if (partialTransfers.len != 0) {
-            const timeId = cmd.startTimer(.AllCmds, "Partial Transfers", .Other);
+            const timeId = cmd.startTimer(.None, "Partial Transfers", .Other);
 
             for (partialTransfers) |transfer| {
                 const buffer = try resMan.getBuf(transfer.dstResId);
                 cmd.copyBuffer(stagingBuf, transfer, buffer.handle);
             }
-            cmd.endTimer(.BotOfPipe, timeId);
+            cmd.endTimer(.AllCmds, timeId);
         }
 
         // textures
         const texTransfers = resUpdater.getTexUpdates(cmd.flightId);
         if (texTransfers.len != 0) {
-            const timeId = cmd.startTimer(.AllCmds, "Texture Transfers", .Other);
+            const timeId = cmd.startTimer(.None, "Texture Transfers", .Other);
 
             for (texTransfers) |transfer| {
                 const tex = try resMan.getTex(transfer.dstTexId);
                 cmd.copyBufferToImage(stagingBuf, tex.img, vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, transfer.width, transfer.height, transfer.srcOffset);
             }
-            cmd.endTimer(.BotOfPipe, timeId);
+            cmd.endTimer(.AllCmds, timeId);
         }
 
         resUpdater.resetUpdates(cmd.flightId);

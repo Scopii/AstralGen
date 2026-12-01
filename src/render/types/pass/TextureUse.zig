@@ -6,8 +6,8 @@ const vhE = @import("../../help/Enums.zig");
 pub fn TextureRaw(comptime TexTyp: type) type {
     return struct {
         tex: TexTyp,
-        stage: vhE.PipeStage = .TopOfPipe,
-        access: vhE.PipeAccess = .None,
+        stage: vhE.PipeStage,
+        access: vhE.PipeAccess,
         layout: vhE.ImageLayout,
         descUse: vhE.TexDescriptor,
         shaderSlot: ?u32 = null,
