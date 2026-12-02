@@ -19,6 +19,8 @@ pub const Swapchain = struct {
     inUse: bool = true,
     windowId: WindowId,
 
+    needsRecreation: bool = false,
+
     pub fn init(alloc: Allocator, gpi: vk.VkDevice, surface: vk.VkSurfaceKHR, extent: vk.VkExtent2D, gpu: vk.VkPhysicalDevice, oldHandle: ?vk.VkSwapchainKHR, windowId: WindowId) !Swapchain {
         const mode = rc.DISPLAY_MODE; //try pickPresentMode();
         const caps = try getSurfaceCaps(gpu, surface);

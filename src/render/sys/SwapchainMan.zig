@@ -19,9 +19,9 @@ pub const SwapchainMan = struct {
     gpu: vk.VkPhysicalDevice,
     queueHandle: vk.VkQueue,
     instance: vk.VkInstance,
-    swapchains: LinkedMap(Swapchain, rc.MAX_WINDOWS, u32, rc.MAX_WINDOW_KEYSPACE) = .{},
-    targetIndices: SimpleMap(u32, rc.MAX_WINDOWS, u32, rc.MAX_WINDOW_KEYSPACE) = .{},
-    hiddenSwapchains: LinkedMap(u8, rc.MAX_WINDOWS, u32, rc.MAX_WINDOW_KEYSPACE) = .{},
+    swapchains: LinkedMap(Swapchain, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOW_KEYSPACE) = .{},
+    targetIndices: SimpleMap(u32, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOW_KEYSPACE) = .{},
+    hiddenSwapchains: LinkedMap(u8, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOW_KEYSPACE) = .{},
 
     pub fn init(alloc: Allocator, context: *const Context) !SwapchainMan {
         return .{
@@ -39,39 +39,75 @@ pub const SwapchainMan = struct {
         }
     }
 
-    pub fn updateTargets(self: *SwapchainMan, flightId: u8, activeWindows: []const WindowId) !void {
+    pub fn updateTargets(self: *SwapchainMan, flightId: u8, activeWindows: []const WindowId) !bool {
         self.targetIndices.clear();
 
+        var needsWaitDeviceIdle = false;
+
         for (activeWindows) |windowId| {
-            const swapchain = self.swapchains.getPtrByKey(windowId.val());
-
             const start = if (rc.SWAPCHAIN_PROFILING == true) std.time.microTimestamp() else 0;
-            const result1 = swapchain.acquireNextImage(self.gpi, flightId);
 
-            switch (result1) {
-                vk.VK_SUCCESS => {},
-                vk.VK_TIMEOUT, vk.VK_NOT_READY => {
-                    std.debug.print("ERROR: OS could not provide Swapchain Image in Time \n", .{});
-                    continue;
-                },
-                vk.VK_ERROR_OUT_OF_DATE_KHR, vk.VK_SUBOPTIMAL_KHR => {
-                    try swapchain.recreate(self.alloc, self.gpi, self.gpu, self.instance, swapchain.extent);
-                    const result2 = swapchain.acquireNextImage(self.gpi, flightId);
+            const swapchain = self.swapchains.getPtrByKey(windowId);
 
-                    if (result2 != vk.VK_SUCCESS) {
-                        std.debug.print("ERROR: Could not Resolve Swapchain Error {} (ID {}) {}", .{ result2, windowId.val(), swapchain.* });
-                        continue;
-                    } else std.debug.print("Resolved Error for Swapchain {} (ID {}) {}", .{ result2, windowId.val(), swapchain.* });
-                },
-                else => try vhF.check(result1, "ERROR: Could not acquire swapchain image with unknown error"),
+            if (swapchain.needsRecreation == true) {
+                needsWaitDeviceIdle = true;
+            } else {
+                const result1 = swapchain.acquireNextImage(self.gpi, flightId);
+
+                switch (result1) {
+                    vk.VK_SUCCESS, vk.VK_SUBOPTIMAL_KHR => {
+                        const mapIndex = self.swapchains.getIndexByKey(windowId);
+                        self.targetIndices.upsert(windowId, mapIndex);
+
+                        if (result1 == vk.VK_SUBOPTIMAL_KHR) swapchain.needsRecreation = true;
+                    },
+                    vk.VK_TIMEOUT, vk.VK_NOT_READY => {
+                        std.debug.print("ERROR: OS could not provide Swapchain Image in Time \n", .{});
+                    },
+                    vk.VK_ERROR_OUT_OF_DATE_KHR => {
+                        std.debug.print("ERROR: Swapchain Out of Date \n", .{});
+
+                        swapchain.needsRecreation = true;
+                        needsWaitDeviceIdle = true;
+                    },
+                    else => try vhF.check(result1, "ERROR: Could not acquire swapchain image with unknown error"),
+                }
             }
-
-            const mapIndex = self.swapchains.getIndexByKey(windowId.val());
-            self.targetIndices.upsert(windowId.val(), mapIndex);
 
             if (rc.SWAPCHAIN_PROFILING == true) {
                 const end = std.time.microTimestamp();
                 std.debug.print("Swapchain (ID {}) Acquire {d:.3} ms\n", .{ windowId.val(), @as(f64, @floatFromInt(end - start)) / 1_000.0 });
+            }
+        }
+
+        return needsWaitDeviceIdle;
+    }
+
+    pub fn updateMissingTargets(self: *SwapchainMan, flightId: u8, activeWindows: []const WindowId) !void {
+        for (activeWindows) |windowId| {
+            const swapchain = self.swapchains.getPtrByKey(windowId);
+
+            if (self.targetIndices.isKeyUsed(windowId) == false and swapchain.needsRecreation == true) {
+                try swapchain.recreate(self.alloc, self.gpi, self.gpu, self.instance, swapchain.extent);
+                const result2 = swapchain.acquireNextImage(self.gpi, flightId);
+
+                switch (result2) {
+                    vk.VK_TIMEOUT, vk.VK_NOT_READY, vk.VK_ERROR_OUT_OF_DATE_KHR => {
+                        std.debug.print("ERROR: Swapchain Second Try: OS could not provide Swapchain Image in Time (Err {})\n", .{result2});
+                        continue;
+                    },
+                    vk.VK_SUCCESS => {
+                        std.debug.print("Resolved Error for Swapchain Error {} (ID {}) {}", .{ result2, windowId.val(), swapchain.* });
+                    },
+                    vk.VK_SUBOPTIMAL_KHR => {
+                        swapchain.needsRecreation = true;
+                        std.debug.print("ERROR: Swapchain Second Try: Using Suboptimal Swapchain regardless!\n", .{});
+                    },
+                    else => try vhF.check(result2, "ERROR: Swapchain Second Try: Could not acquire swapchain image with unknown error"),
+                }
+
+                const mapIndex = self.swapchains.getIndexByKey(windowId);
+                self.targetIndices.upsert(windowId, mapIndex);
             }
         }
     }
@@ -85,25 +121,25 @@ pub const SwapchainMan = struct {
     }
 
     pub fn getTargetIndex(self: *SwapchainMan, windowId: WindowId) ?u32 {
-        if (self.targetIndices.isKeyUsed(windowId.val()) == true) return self.targetIndices.getByKey(windowId.val()) else return null;
+        if (self.targetIndices.isKeyUsed(windowId) == true) return self.targetIndices.getByKey(windowId) else return null;
     }
 
     pub fn changeState(self: *SwapchainMan, windowId: WindowId, inUse: bool) void {
-        self.swapchains.getPtrByKey(windowId.val()).inUse = inUse;
+        self.swapchains.getPtrByKey(windowId).inUse = inUse;
     }
 
     pub fn createSwapchain(self: *SwapchainMan, window: Window) !void {
         const surface = try createSurface(window.handle, self.instance);
         const swapchain = try Swapchain.init(self.alloc, self.gpi, surface, window.extent, self.gpu, null, window.id);
-        self.hiddenSwapchains.upsert(window.id.val(), rc.MAX_IN_FLIGHT);
-        self.swapchains.upsert(window.id.val(), swapchain);
+        self.hiddenSwapchains.upsert(window.id, rc.MAX_IN_FLIGHT);
+        self.swapchains.upsert(window.id, swapchain);
         std.debug.print("Swapchain added to Window {}\n", .{window.id.val()});
     }
 
     pub fn recreateSwapchain(self: *SwapchainMan, windowId: WindowId, newExtent: vk.VkExtent2D) !void {
-        const swapchainPtr = self.swapchains.getPtrByKey(windowId.val());
+        const swapchainPtr = self.swapchains.getPtrByKey(windowId);
         try swapchainPtr.recreate(self.alloc, self.gpi, self.gpu, self.instance, newExtent);
-        self.hiddenSwapchains.upsert(windowId.val(), rc.MAX_IN_FLIGHT);
+        self.hiddenSwapchains.upsert(windowId, rc.MAX_IN_FLIGHT);
         std.debug.print("Swapchain recreated\n", .{});
     }
 
@@ -116,7 +152,7 @@ pub const SwapchainMan = struct {
             const framesLeft = self.hiddenSwapchains.getPtrByIndex(i);
             if (framesLeft.* == 0) {
                 const windowId = self.hiddenSwapchains.getKeyByIndex(i);
-                rendererOutQueue.append(.{ .framePresentedForWindow = .id(windowId) });
+                rendererOutQueue.append(.{ .framePresentedForWindow = windowId });
                 self.hiddenSwapchains.removeIndex(i);
             } else {
                 framesLeft.* -= 1;
@@ -125,10 +161,10 @@ pub const SwapchainMan = struct {
     }
 
     pub fn removeSwapchains(self: *SwapchainMan, windowId: WindowId) void {
-        if (self.swapchains.isKeyValid(windowId.val()) == true) {
-            const swapchain = self.swapchains.getPtrByKey(windowId.val());
+        if (self.swapchains.isKeyUsed(windowId) == true) {
+            const swapchain = self.swapchains.getPtrByKey(windowId);
             swapchain.deinit(self.alloc, self.gpi, self.instance, .withSurface);
-            self.swapchains.remove(windowId.val());
+            self.swapchains.remove(windowId);
 
             std.debug.print("Swapchain Key {} destroyed\n", .{windowId.val()});
         } else std.debug.print("Swapchain to destroy missing.\n", .{});

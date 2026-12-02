@@ -27,7 +27,7 @@ pub const Renderer = struct {
     arenaAlloc: Allocator,
     context: Context,
     resMan: ResourceMan,
-    renderGraph: CmdRecorder,
+    cmdRecorder: CmdRecorder,
     shaderMan: ShaderMan,
     swapMan: SwapchainMan,
     scheduler: Scheduler,
@@ -42,7 +42,7 @@ pub const Renderer = struct {
             .arenaAlloc = memoryMan.getGlobalArena(),
             .context = context,
             .resMan = resMan,
-            .renderGraph = try CmdRecorder.init(alloc, &context),
+            .cmdRecorder = try CmdRecorder.init(alloc, &context),
             .shaderMan = try ShaderMan.init(&context),
             .scheduler = try Scheduler.init(&context, rc.MAX_IN_FLIGHT),
             .swapMan = try SwapchainMan.init(alloc, &context),
@@ -55,7 +55,7 @@ pub const Renderer = struct {
         self.swapMan.deinit();
         self.shaderMan.deinit();
         self.resMan.deinit();
-        self.renderGraph.deinit();
+        self.cmdRecorder.deinit();
         self.context.deinit();
     }
 
@@ -64,7 +64,7 @@ pub const Renderer = struct {
             const rendererEvent = rendererQueue.get(@intCast(i));
             // std.debug.print("Renderer Queue Event: {s}\n", .{@tagName(rendererEvent)});
             switch (rendererEvent) {
-                .toggleGpuProfiling => self.renderGraph.toggleGpuProfiling(),
+                .toggleGpuProfiling => self.cmdRecorder.toggleGpuProfiling(),
                 .addTexture => |inf| try self.resMan.addTex(inf.texId, inf.texDesc, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
                 .addBuffer => |inf| try self.resMan.addBuf(inf.bufId, inf.bufDesc, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
                 .updateBuffer => |inf| try self.resMan.updateBuf(inf.bufId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
@@ -105,18 +105,14 @@ pub const Renderer = struct {
     pub fn draw(self: *Renderer, renderNodes: RenderNodeRing, pushData: []const u8, activeWindows: []const WindowId, rendererOutQueue: *RendererOutQueue) !void {
         const flightId = try self.scheduler.beginFrame();
         try self.resMan.update(flightId, self.scheduler.totalFrames);
-        try self.swapMan.updateTargets(flightId, activeWindows);
 
-        const cmd = try self.renderGraph.recordFrame(
-            &renderNodes,
-            flightId,
-            self.scheduler.totalFrames,
-            &self.swapMan,
-            &self.resMan,
-            &self.shaderMan,
-            self.context.meshTaskSupp,
-            pushData,
-        );
+        const needsGpuIdle = try self.swapMan.updateTargets(flightId, activeWindows);
+        if (needsGpuIdle) {
+            _ = vk.vkDeviceWaitIdle(self.context.gpi);
+            try self.swapMan.updateMissingTargets(flightId, activeWindows);
+        }
+
+        const cmd = try self.cmdRecorder.recordFrame(&renderNodes, flightId, self.scheduler.totalFrames, &self.swapMan, &self.resMan, &self.shaderMan, self.context.meshTaskSupp, pushData);
 
         try self.scheduler.queueSubmit(cmd, &self.swapMan, self.context.graphicsQ);
         try self.scheduler.queuePresent(&self.swapMan, self.context.graphicsQ);

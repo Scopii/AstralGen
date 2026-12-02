@@ -240,11 +240,10 @@ pub const WindowSys = struct {
                 self.mainWindow = window;
                 return; // Should not append window changes?
             },
-            sdl.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => { // Signaled for every pixel change if CPU isnt blocked
+            sdl.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.SDL_EVENT_WINDOW_RESIZED => {
                 self.updateCounter += 1;
-
-                std.debug.print("Window Pixel changed! \n", .{});
-                return; // Should not append window changes?
+                window.extent = window.getPixelExtent();
+                window.setState(.needUpdate);
             },
             sdl.SDL_EVENT_WINDOW_CLOSE_REQUESTED => {
                 if (window.getState() == .active) self.openWindows -= 1;
@@ -263,12 +262,6 @@ pub const WindowSys = struct {
                 if (window.getState() == .active) return;
                 self.openWindows += 1;
                 window.setState(.needActive);
-            },
-            sdl.SDL_EVENT_WINDOW_RESIZED => {
-                self.updateCounter += 1;
-
-                window.extent = window.getPixelExtent();
-                window.setState(.needUpdate);
             },
             else => {
                 std.debug.print("Window Event {} could not be processed! \n", .{event.type});
