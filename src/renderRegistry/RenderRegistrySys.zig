@@ -9,8 +9,11 @@ const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
+const ShaderInf = @import("../shader/ShaderInf.zig").ShaderInf;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
+const sc = @import("../.configs/shaderConfig.zig");
 const std = @import("std");
 
 const depthViewPass = @import("../.assets/passes/depthView/DepthView.zig").depthViewPass;
@@ -29,6 +32,9 @@ pub const RenderRegistrySys = struct {
         self.passIdMap = std.StringHashMap(PassId).init(alloc);
         try self.passIdMap.ensureTotalCapacity(rc.PASS_MAX);
 
+        self.shaderIdMap = std.StringHashMap(ShaderId).init(alloc);
+        try self.shaderIdMap.ensureTotalCapacity(sc.SHADER_MAX);
+
         self.bufPassIdMap = std.StringHashMap(BufPassId).init(alloc);
         try self.bufPassIdMap.ensureTotalCapacity(rc.BUF_MAX);
 
@@ -38,8 +44,36 @@ pub const RenderRegistrySys = struct {
 
     pub fn deinit(self: *RenderRegistryData) void {
         self.passIdMap.deinit();
+        self.shaderIdMap.deinit();
         self.bufPassIdMap.deinit();
         self.texPassIdMap.deinit();
+    }
+
+    pub fn addShaderDefinition(self: *RenderRegistryData, shaderName: []const u8, shaderDef: ShaderInf) !void {
+        if (self.shaderIdMap.contains(shaderName) == true) {
+            std.debug.print("ERROR: Shader Definition ({s}) already Exists\n", .{shaderName});
+            return error.ShaderNameAlreadyExists;
+        }
+        const shaderId: ShaderId = .id(self.shaderPool.tryReserveKey() orelse return error.noFreeShaderId);
+
+        self.shaderDefinitions.upsert(shaderId, shaderDef);
+
+        const persistentNameSlot = &self.shaderNames[shaderId.val()];
+        persistentNameSlot.* = try .string(shaderName);
+
+        self.shaderIdMap.putAssumeCapacity(persistentNameSlot.get(), shaderId);
+
+        self.updateCounter += 1;
+    }
+
+    pub fn removeShaderDefinition(self: *RenderRegistryData, shaderName: []const u8) void {
+        if (self.shaderIdMap.get(shaderName)) |shaderId| {
+            self.shaderIdMap.remove(shaderName);
+            self.shaderDefinitions.remove(shaderId);
+            self.shaderPool.freeKey(shaderId.val());
+            
+            self.updateCounter += 1;
+        }
     }
 
     pub fn addPassDefinition(self: *RenderRegistryData, passDef: PassDefinition) !void {
@@ -126,8 +160,9 @@ pub const RenderRegistrySys = struct {
             self.passIdMap.remove(name);
             self.passes.remove(passId);
             self.passPool.freeKey(passId.val());
+
+            self.updateCounter += 1;
         }
-        self.updateCounter += 1;
     }
 
     pub fn addTextureDefinition(self: *RenderRegistryData, newName: []const u8, newTexDesc: TexDesc) !void {
@@ -152,9 +187,9 @@ pub const RenderRegistrySys = struct {
             self.texPassIdMap.remove(name);
             self.texDefinitions.remove(texPassId);
             self.texPool.freeKey(texPassId.val());
-        }
 
-        self.updateCounter += 1;
+            self.updateCounter += 1;
+        }
     }
 
     pub fn addBufferDefinition(self: *RenderRegistryData, newName: []const u8, newBufDesc: BufDesc) !void {
@@ -179,9 +214,9 @@ pub const RenderRegistrySys = struct {
             self.bufPassIdMap.remove(name);
             self.bufDefinitions.remove(bufPassId);
             self.bufPool.freeKey(bufPassId.val());
-        }
 
-        self.updateCounter += 1;
+            self.updateCounter += 1;
+        }
     }
 
     pub fn setupDefinitions(self: *RenderRegistryData) !void {

@@ -78,8 +78,6 @@ pub const App = struct {
         };
         errdefer ShaderSys.deinit(&data.shader, memoryMan.getAllocator());
 
-        try ShaderSys.loadShaders(&data.shader, memoryMan.getAllocator(), sc.COMPILING_SHADERS);
-
         var renderer = Renderer.init(memoryMan) catch |err| {
             WindowSys.showErrorBox("Astral App Error", "Renderer could not launch");
             std.debug.print("Err {}\n", .{err});
@@ -106,7 +104,16 @@ pub const App = struct {
     pub fn setupEntities(self: *App) !void {
         try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
 
-        try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);
+        for (sc.SHADER_DEFINITIONS) |shaderInf| {
+            try RenderRegistrySys.addShaderDefinition(&self.data.renderRegistry, shaderInf.spvFile, shaderInf);
+        }
+
+        if (sc.SHADER_STARTUP_COMPILATION == true) ShaderSys.forceCompileAll(&self.data.shader, &self.data.renderRegistry);
+
+        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "imguiVertex.spv");
+        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "imguiFrag.spv");
+        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "compositeVert.spv");
+        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "compositeFrag.spv");
 
         for (0..rc.ENTITY_COUNT) |_| _ = try self.data.entityData.createRandomRenderEntity(&self.rng);
 
@@ -162,8 +169,6 @@ pub const App = struct {
     pub fn setupResources(self: *App) !void {
         try RenderGraphSys.activateManualPass(&self.data.renderGraph, &self.data.renderRegistry, "QuantComp");
 
-        try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);
-
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("ImguiIB") });
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("ImguiVB") });
         try self.assignerQueue.append(.{ .createManualTexture = try .string("ImguiFontTex") });
@@ -218,8 +223,6 @@ pub const App = struct {
 
             if (US_WAITED >= US_PER_FRAME) {
                 US_WAITED = @min(US_WAITED - US_PER_FRAME, US_PER_FRAME);
-
-                if (sc.SHADER_HOTLOAD == true) try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.rendererQueue, self.memoryMan);
 
                 if (rc.EARLY_GPU_WAIT == true) try renderer.waitForGpu();
 
@@ -291,6 +294,8 @@ pub const App = struct {
                 const pushData = self.data.renderCompiler.pushData.constSlice();
 
                 if (rc.EARLY_GPU_WAIT == false) try renderer.waitForGpu();
+
+                try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.data.renderRegistry, &self.data.renderCompiler, &self.rendererQueue, self.memoryMan);
                 try self.renderer.update(&self.rendererQueue);
 
                 renderer.draw(sortedRenderNodes, pushData, renderedSwapchains, &self.rendererOutQueue) catch |err| {
@@ -301,7 +306,6 @@ pub const App = struct {
                 WindowSys.showPresentedWindows(&self.data.window, &self.rendererOutQueue);
 
                 self.memoryMan.resetArena();
-                ShaderSys.freeFreshShaders(&self.data.shader, self.memoryMan.getAllocator()); // SHOULD CHANGE TO USE ARENA
 
                 // return error.STOP;
 

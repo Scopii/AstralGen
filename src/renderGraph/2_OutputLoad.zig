@@ -1,20 +1,24 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const PassLoadData = @import("1_PassLoad.zig").PassLoadData;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
+const sc = @import("../.configs/shaderConfig.zig");
 const std = @import("std");
 
 pub const OutputLoadData = struct {
     activePasses: SimpleMap(PassId, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    activeShaders: SimpleMap(ShaderId, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
 };
 
 pub const OutputLoadSys = struct {
     pub fn build(self: *OutputLoadData, passLoad: *const PassLoadData, registry: *const RenderRegistryData, viewportData: *const ViewportData, manuelPasses: []const PassId, debug: bool) !void {
         self.activePasses.clear();
+        self.activeShaders.clear();
 
         // Load Producing Passes of Each Viewports Output
         for (viewportData.activeViewportIds.getConstItems()) |viewportId| {
@@ -84,6 +88,13 @@ pub const OutputLoadSys = struct {
         if (rc.FRAME_GRAPH_INSERT_MANUAL_DEPENDENCY_PASSES == false) {
             for (manuelPasses) |manuelPass| {
                 if (self.activePasses.isKeyUsed(manuelPass) == false) self.activePasses.insert(manuelPass, manuelPass);
+            }
+        }
+
+        for (self.activePasses.getConstItems()) |passId| {
+            const shaderRange = passLoad.shaderRanges.getByKey(passId);
+            for (passLoad.shaderIds.constSlice()[shaderRange.first..shaderRange.last]) |shaderId| {
+                if (self.activeShaders.isKeyUsed(shaderId) == false) self.activeShaders.insert(shaderId, shaderId);
             }
         }
 

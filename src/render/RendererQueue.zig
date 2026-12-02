@@ -3,14 +3,15 @@ const LoadedShader = @import("../shader/LoadedShader.zig").LoadedShader;
 const UnionList = @import("../.structures/UnionList.zig").UnionList;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
 const Window = @import("../window/Window.zig").Window;
 const vk = @import("../.modules/vk.zig").c;
 
-pub const RendererQueue = UnionList(RendererEvent2, 127);
+pub const RendererQueue = UnionList(RendererEvent, 127);
 
-pub const RendererEvent2 = union(enum) {
+pub const RendererEvent = union(enum) {
     toggleGpuProfiling,
 
     addTexture: struct { texId: TexId, texDesc: TexDesc, data: ?[]const u8 },
@@ -22,5 +23,5 @@ pub const RendererEvent2 = union(enum) {
     removeBuffer: BufId,
     updateWindowState: Window,
 
-    addShader: LoadedShader,
+    addShader: struct { shaderId: ShaderId ,loadedShader: LoadedShader},
 };

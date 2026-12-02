@@ -3,12 +3,15 @@ const BarrierMask = @import("../render/types/pass/RenderNode.zig").BarrierMask;
 const RenderNode = @import("../render/types/pass/RenderNode.zig").RenderNode;
 const TextureState = @import("../render/types/res/Texture.zig").TextureState;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const UnionList = @import("../.structures/UnionList.zig").UnionList;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const WindowId = @import("../.configs/idConfig.zig").WindowId;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
 const rc = @import("../.configs/renderConfig.zig");
+const sc = @import("../.configs/shaderConfig.zig");
 
 const UI_ESTIMATE = 1024;
 const renderNodeCount = rc.PASS_MAX + rc.MAX_PASS_ATTRIBUTES + UI_ESTIMATE;
@@ -28,4 +31,6 @@ pub const RenderCompilerData = struct {
 
     mask: BarrierMask = .{},
     memBarrierUse: bool = false,
+
+    usedShaders: SimpleMap(ShaderId, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
 };

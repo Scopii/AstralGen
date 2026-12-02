@@ -25,18 +25,16 @@ pub const ShaderMan = struct {
         return self.shaders.isKeyUsed(shaderId);
     }
 
-    pub fn createShaders(self: *ShaderMan, loadedShaders: []const LoadedShader, resMan: *const ResourceMan) !void {
-        for (loadedShaders) |loadedShader| {
-            const shaderObj = try Shader.init(self.gpi, loadedShader, resMan);
-            const id = loadedShader.shaderInf.id.val();
-            const name = loadedShader.shaderInf.spvFile;
+    pub fn createShaders(self: *ShaderMan, shaderId: ShaderId, loadedShader: LoadedShader, resMan: *const ResourceMan) !void {
+        const shaderObj = try Shader.init(self.gpi, loadedShader, resMan);
+        const id = shaderId.val();
+        const name = loadedShader.shaderInf.spvFile;
 
-            if (self.shaders.isKeyUsed(id) == true) {
-                self.shaders.getPtrByKey(id).*.deinit(self.gpi);
-                std.debug.print("Shader {} updated ({s})\n", .{ id, name });
-            } else std.debug.print("Shader {} created ({s})\n", .{ id, name });
-            self.shaders.upsert(id, shaderObj);
-        }
+        if (self.shaders.isKeyUsed(id) == true) {
+            self.shaders.getPtrByKey(id).*.deinit(self.gpi);
+            std.debug.print("Shader {} updated ({s})\n", .{ id, name });
+        } else std.debug.print("Shader {} created ({s})\n", .{ id, name });
+        self.shaders.upsert(id, shaderObj);
     }
 
     pub fn getShaders(self: *ShaderMan, shaderIds: []const ShaderId) [8]Shader {

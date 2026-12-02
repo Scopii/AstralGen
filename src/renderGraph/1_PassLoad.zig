@@ -8,12 +8,17 @@ const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const TexUsage = @import("../render/help/Enums.zig").TexUsage;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
+const sc = @import("../.configs/shaderConfig.zig");
 const std = @import("std");
 
 pub const PassLoadData = struct {
+    shaderRanges: LinkedMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    shaderIds: FixedList(ShaderId, sc.SHADER_MAX * rc.PASS_MAX) = .{},
+
     bufRanges: LinkedMap(PassRefRange, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     bufRefs: FixedList(BufReference, rc.PASS_MAX * rc.BUF_MAX) = .{},
     bufDedupMap: SimpleMap(BufReference, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
@@ -28,6 +33,9 @@ pub const PassLoadData = struct {
 
 pub const PassLoadSys = struct {
     pub fn build(self: *PassLoadData, registry: *const RenderRegistryData, debug: bool) !void {
+        self.shaderRanges.clear();
+        self.shaderIds.clear();
+
         self.bufRanges.clear();
         self.bufRefs.clear();
 
@@ -39,6 +47,7 @@ pub const PassLoadSys = struct {
 
         for (registry.passes.getConstItems(), 0..) |passDef, i| {
             const passId = registry.passes.getKeyByIndex(@intCast(i));
+            const shaderStart = self.shaderIds.len;
             const texStart = self.texRefs.len;
             const bufStart = self.bufRefs.len;
             const depStart = self.dependencies.len;
@@ -48,7 +57,12 @@ pub const PassLoadSys = struct {
 
             for (passDef.passProperties.constSlice()) |attribute| {
                 switch (attribute) {
-                    .vertexAttribute, .renderState, .shaderInf => {},
+                    .vertexAttribute, .renderState => {},
+
+                    .shaderInf => |shaderInf| {
+                        const shaderId = try registry.getShaderId(shaderInf.spvFile);
+                        try self.shaderIds.append(shaderId);
+                    },
 
                     .passLink => |passDep| {
                         try self.dependencies.append(Dependency{ .predecessor = passDep, .successor = passId });
@@ -119,6 +133,8 @@ pub const PassLoadSys = struct {
 
             try self.texRefs.appendSlice(self.texDedupMap.getConstItems());
             try self.bufRefs.appendSlice(self.bufDedupMap.getConstItems());
+
+            self.shaderRanges.upsert(passId, .{ .first = @intCast(shaderStart), .last = @intCast(self.shaderIds.len) });
 
             self.texRanges.upsert(passId, .{ .first = @intCast(texStart), .last = @intCast(self.texRefs.len) });
             self.bufRanges.upsert(passId, .{ .first = @intCast(bufStart), .last = @intCast(self.bufRefs.len) });

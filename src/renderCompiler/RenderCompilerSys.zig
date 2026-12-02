@@ -3,17 +3,17 @@ const ComputeIndirectExec = @import("../render/types/pass/PassDefinition.zig").C
 const RenderAssignerData = @import("../renderAssigner/RenderAssignerData.zig").RenderAssignerData;
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
 const VertexIndexedExec = @import("../render/types/pass/PassDefinition.zig").VertexIndexedExec;
-const VertexBufferFill = @import("../render/types/pass/VertexBufferUse.zig").VertexBufFill;
 const ClearDepthStencil = @import("../render/types/pass/AttachmentUse.zig").ClearDepthStencil;
-const VertexBufUse = @import("../render/types/pass/VertexBufferUse.zig").VertexBufUse;
 const VertexAttribute = @import("../render/types/pass/VertexAttribute.zig").VertexAttribute;
+const VertexBufferFill = @import("../render/types/pass/VertexBufferUse.zig").VertexBufFill;
 const RenderStateUnion = @import("../render/types/pass/RenderState.zig").RenderStateUnion;
 const TaskOrMeshExec = @import("../render/types/pass/PassDefinition.zig").TaskOrMeshExec;
 const RenderGraphData = @import("../renderGraph/RenderGraphData.zig").RenderGraphData;
+const VertexBufUse = @import("../render/types/pass/VertexBufferUse.zig").VertexBufUse;
 const IndexBufFill = @import("../render/types/pass/IndexBufferUse.zig").IndexBufFill;
-const IndexBufUse = @import("../render/types/pass/IndexBufferUse.zig").IndexBufUse;
 const ColorAttFill = @import("../render/types/pass/AttachmentUse.zig").ColorAttFill;
 const ColorAttSlot = @import("../render/types/pass/AttachmentUse.zig").ColorAttSlot;
+const IndexBufUse = @import("../render/types/pass/IndexBufferUse.zig").IndexBufUse;
 const CompositeNode = @import("../render/types/pass/RenderNode.zig").CompositeNode;
 const VertexExec = @import("../render/types/pass/PassDefinition.zig").VertexExec;
 const BarrierState = @import("../render/types/pass/RenderNode.zig").BarrierState;
@@ -55,6 +55,7 @@ pub const RenderCompilerSys = struct {
         runTime: f32,
         deltaTime: f32,
     ) !void {
+        self.usedShaders.clear();
         self.swapchainStates.clear();
         self.renderedSwapchains.clear();
         self.renderNodes.clear();
@@ -130,7 +131,7 @@ pub const RenderCompilerSys = struct {
         try endTimer(self, timerId);
     }
 
-    fn fillCompositePassHardwareIdCmds(self: *RenderCompilerData, assigner: *const RenderAssignerData, _: *const RenderRegistryData, composite: *const CompositeNode) !void {
+    fn fillCompositePassHardwareIdCmds(self: *RenderCompilerData, assigner: *const RenderAssignerData, registry: *const RenderRegistryData, composite: *const CompositeNode) !void {
         const hardwareTexId = assigner.texAssigns.getByKey(composite.srcTexPassId);
 
         try compositePrint(self, composite.name.get());
@@ -143,8 +144,10 @@ pub const RenderCompilerSys = struct {
         try texBarrier(self, hardwareTexId, .Fragment, .SampledRead, .ReadOnly, false);
 
         // Shaders
-        try setShader(self, sc.compositeFrag.id);
-        try setShader(self, sc.compositeVert.id);
+        const compositeVertId = try registry.getShaderId("compositeVert.spv");
+        const compositeFragId = try registry.getShaderId("compositeFrag.spv");
+        try setShader(self, compositeVertId);
+        try setShader(self, compositeFragId);
         try bindShaders(self);
 
         const x: f32 = @floatFromInt(composite.viewOffsetX);
@@ -228,8 +231,10 @@ pub const RenderCompilerSys = struct {
             }
 
             // Shaders
-            try setShader(self, sc.imguiVert.id);
-            try setShader(self, sc.imguiFrag.id);
+            const imguiVertId = try registry.getShaderId("imguiVertex.spv");
+            const imguiFragId = try registry.getShaderId("imguiFrag.spv");
+            try setShader(self, imguiVertId);
+            try setShader(self, imguiFragId);
             try bindShaders(self);
 
             // Render State
@@ -335,7 +340,8 @@ pub const RenderCompilerSys = struct {
         for (pass.passProperties.constSlice()) |attribute| {
             switch (attribute) {
                 .shaderInf => |shaderInf| {
-                    try setShader(self, shaderInf.id);
+                    const shaderId = try registry.getShaderId(shaderInf.spvFile);
+                    try setShader(self, shaderId);
                 },
                 .bufSlot => |bufSlot| {
                     const bufId = assigner.bufAssigns.getByKey(bufSlot.buf.in);
@@ -650,6 +656,7 @@ pub const RenderCompilerSys = struct {
     // Pass Commands
 
     fn setShader(self: *RenderCompilerData, shaderId: ShaderId) !void {
+        if (self.usedShaders.isKeyUsed(shaderId) == false) self.usedShaders.insert(shaderId, shaderId);
         try self.tempNodes.append(.{ .setShader = shaderId });
     }
 

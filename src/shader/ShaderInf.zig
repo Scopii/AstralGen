@@ -2,17 +2,11 @@ const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const vkE = @import("../render/help/Enums.zig");
 
 pub const ShaderInf = struct {
-    id: ShaderId,
     typ: vkE.ShaderStage,
     file: []const u8,
     spvFile: []const u8,
 
-    pub fn init(id: u32, typ: vkE.ShaderStage, file: []const u8, spvFile: []const u8) ShaderInf {
-        return .{
-            .id = .id(id),
-            .typ = typ,
-            .file = file,
-            .spvFile = spvFile,
-        };
+    pub fn init(typ: vkE.ShaderStage, file: []const u8, spvFile: []const u8) ShaderInf {
+        return .{ .typ = typ, .file = file, .spvFile = spvFile };
     }
 };

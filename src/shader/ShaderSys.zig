@@ -1,18 +1,19 @@
+const RenderCompilerData = @import("../renderCompiler/RenderCompilerData.zig").RenderCompilerData;
+const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
+const RendererQueue = @import("../render/RendererQueue.zig").RendererQueue;
+const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
+const LoadedShader = @import("LoadedShader.zig").LoadedShader;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
+const ShaderQueue = @import("ShaderQueue.zig").ShaderQueue;
+const ShaderData = @import("ShaderData.zig").ShaderData;
+const ShaderInf = @import("ShaderInf.zig").ShaderInf;
 const sc = @import("../.configs/shaderConfig.zig");
 const vkE = @import("../render/help/Enums.zig");
 const Allocator = std.mem.Allocator;
 const std = @import("std");
 
-const LoadedShader = @import("LoadedShader.zig").LoadedShader;
-const ShaderInf = @import("ShaderInf.zig").ShaderInf;
-const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
-
-const ShaderData = @import("ShaderData.zig").ShaderData;
-const ShaderQueue = @import("ShaderQueue.zig").ShaderQueue;
-const RendererQueue = @import("../render/RendererQueue.zig").RendererQueue;
-
 pub const ShaderSys = struct {
-    pub fn init(shaderData: *ShaderData, alloc: Allocator) !void {
+    pub fn init(self: *ShaderData, alloc: Allocator) !void {
         // Assign paths
         const root = try resolveProjectRoot(alloc, sc.ROOT_PATH);
         std.debug.print("Root Path {s}\n", .{root});
@@ -21,88 +22,104 @@ pub const ShaderSys = struct {
         const shaderOutputPath = try joinPath(alloc, root, sc.SPRV_PATH);
         std.debug.print("Shader Output Path {s}\n", .{shaderOutputPath});
 
-        shaderData.rootPath = root;
-        shaderData.shaderPath = shaderPath;
-        shaderData.shaderOutputPath = shaderOutputPath;
-        shaderData.freshShaders = std.array_list.Managed(LoadedShader).init(alloc);
-        shaderData.allShaders = std.array_list.Managed(LoadedShader).init(alloc);
+        self.rootPath = root;
+        self.shaderPath = shaderPath;
+        self.shaderOutputPath = shaderOutputPath;
     }
 
-    pub fn deinit(shaderData: *const ShaderData, alloc: Allocator) void {
-        alloc.free(shaderData.rootPath);
-        alloc.free(shaderData.shaderPath);
-        alloc.free(shaderData.shaderOutputPath);
-        for (shaderData.freshShaders.items) |*loadedShader| alloc.free(loadedShader.data);
-        shaderData.freshShaders.deinit();
-        shaderData.allShaders.deinit();
+    pub fn deinit(self: *const ShaderData, alloc: Allocator) void {
+        alloc.free(self.rootPath);
+        alloc.free(self.shaderPath);
+        alloc.free(self.shaderOutputPath);
+        for (self.shaders.getConstItems()) |*loadedShader| alloc.free(loadedShader.data);
     }
 
-    pub fn update(shaderData: *ShaderData, _: *ShaderQueue, rendererQueue: *RendererQueue, memoryMan: *MemoryManager) !void {
-        // for (shaderQueue.get()) |shaderEvent| {
-        //     switch (shaderEvent) {
-        //         .compileShader => {
-        //             const PayloadPtr = @FieldType(RendererQueue.RendererEvent, "compileShader");
-        //             const Payload = std.meta.Child(PayloadPtr);
+    pub fn forceCompile(self: *ShaderData, renderRegistry: *const RenderRegistryData, shaderName: []const u8) !void {
+        const shaderId = try renderRegistry.getShaderId(shaderName);
+        const shaderInf = try renderRegistry.getShaderDefinition(shaderId);
+        self.shadersToCompile.upsert(shaderId, shaderInf);
+    }
 
-        //             const loadedShaderPtr = try memoryMan.getGlobalArena().create(Payload);
-        //             loadedShaderPtr.* = .{ .bufId = rc.objectSB.id, .data = slice };
-        //             self.rendererQueue.append(.{ .updateBuffer = loadedShaderPtr });
-        //         },
-        //     }
-        // }
-
-        try checkShaderUpdates(shaderData, memoryMan.getAllocator());
-
-        for (shaderData.freshShaders.items) |freshShader| {
-            try rendererQueue.append(.{ .addShader = freshShader });
+    pub fn forceCompileAll(self: *ShaderData, renderRegistry: *const RenderRegistryData) void {
+        for (renderRegistry.shaderDefinitions.getConstItems(), 0..) |shaderInf, index| {
+            const shaderId = renderRegistry.shaderDefinitions.getKeyByIndex(@intCast(index));
+            self.shadersToCompile.upsert(shaderId, shaderInf);
         }
     }
 
-    pub fn loadShaders(shaderData: *ShaderData, alloc: Allocator, shaderInfos: []const ShaderInf) !void {
-        if (sc.SHADER_STARTUP_COMPILATION) {
-            try compileShadersParallel(alloc, shaderData.shaderPath, shaderData.shaderOutputPath, shaderInfos);
+    pub fn update(
+        self: *ShaderData,
+        _: *ShaderQueue,
+        renderRegistry: *const RenderRegistryData,
+        renderCompiler: *const RenderCompilerData,
+        rendererQueue: *RendererQueue,
+        memoryMan: *MemoryManager,
+    ) !void {
+        const alloc = memoryMan.getAllocator();
+
+        if (sc.SHADER_HOTLOAD == true) {
+            // Add Shaders and Queue for compilation if they dont exist
+            for (renderCompiler.usedShaders.getConstItems()) |shaderId| {
+                const shaderInf = try renderRegistry.getShaderDefinition(shaderId);
+
+                if (self.shaders.isKeyUsed(shaderId) == false) {
+                    self.shadersToCompile.upsert(shaderId, shaderInf);
+                } else {
+                    const loadedShader = self.shaders.getPtrByKey(shaderId);
+
+                    // Compare and load Data
+                    const filePath = try joinPath(alloc, self.shaderPath, shaderInf.file);
+                    defer alloc.free(filePath);
+                    const newTimeStamp = try getFileTimeStamp(filePath);
+
+                    if (loadedShader.timeStamp < newTimeStamp) {
+                        loadedShader.timeStamp = newTimeStamp;
+                        self.shadersToCompile.upsert(shaderId, shaderInf);
+                    }
+                }
+            }
+
+            // Compile Shaders in Parallel
+            compileShadersParallel(alloc, self.shaderPath, self.shaderOutputPath, self.shadersToCompile.getConstItems()) catch |err| {
+                std.debug.print("Tried updating Shader but compilation failed {}\n", .{err});
+                return error.CouldNotCompileShaders;
+            };
+        } else {
+            for (renderCompiler.usedShaders.getConstItems()) |shaderId| {
+                const shaderInf = try renderRegistry.getShaderDefinition(shaderId);
+                if (self.shaders.isKeyUsed(shaderId) == false) self.shadersToCompile.upsert(shaderId, shaderInf);
+            }
         }
-        const curTime = std.time.nanoTimestamp();
 
-        for (shaderInfos) |shaderConfig| {
-            const spvPath = try joinPath(alloc, shaderData.shaderOutputPath, shaderConfig.spvFile);
-            defer alloc.free(spvPath);
-            const data = try loadShader(alloc, spvPath);
-            const newShader = LoadedShader{ .shaderInf = shaderConfig, .timeStamp = curTime, .data = data };
-            try shaderData.freshShaders.append(newShader);
-            try shaderData.allShaders.append(newShader);
-        }
-    }
+        for (self.shadersToCompile.getConstItems(), 0..) |shaderInf, index| {
+            const shaderId = self.shadersToCompile.getKeyByIndex(@intCast(index));
 
-    pub fn freeFreshShaders(shaderData: *ShaderData, alloc: Allocator) void {
-        for (shaderData.freshShaders.items) |*loadedShader| {
-            alloc.free(loadedShader.data);
-        }
-        shaderData.freshShaders.clearRetainingCapacity();
-    }
+            const shaderOutputPath = try joinPath(alloc, self.shaderOutputPath, shaderInf.spvFile);
+            defer alloc.free(shaderOutputPath);
 
-    fn checkShaderUpdates(shaderData: *ShaderData, alloc: Allocator) !void {
-        for (shaderData.allShaders.items) |*loadedShader| {
-            const filePath = try joinPath(alloc, shaderData.shaderPath, loadedShader.shaderInf.file);
-            defer alloc.free(filePath);
-            const newTimeStamp = try getFileTimeStamp(filePath);
+            const data = try loadShader(alloc, shaderOutputPath);
 
-            if (loadedShader.timeStamp < newTimeStamp) {
-                const shaderOutputPath = try joinPath(alloc, shaderData.shaderOutputPath, loadedShader.shaderInf.spvFile);
-                defer alloc.free(shaderOutputPath);
+            if (self.shaders.isKeyUsed(shaderId) == false) {
+                const filePath = try joinPath(alloc, self.shaderPath, shaderInf.file);
+                defer alloc.free(filePath);
+                const newTimeStamp = try getFileTimeStamp(filePath);
 
-                compileShader(alloc, filePath, shaderOutputPath, loadedShader.shaderInf.typ, shaderData.shaderPath) catch |err| {
-                    std.debug.print("Tried updating Shader but compilation failed {}\n", .{err});
-                };
+                const loadedShader = LoadedShader{ .shaderInf = shaderInf, .timeStamp = newTimeStamp, .data = data };
+                self.shaders.upsert(shaderId, loadedShader);
 
-                const data = try loadShader(alloc, shaderOutputPath);
+                try rendererQueue.append(.{ .addShader = .{ .shaderId = shaderId, .loadedShader = loadedShader } });
+                std.debug.print("Hotloaded: {s}\n", .{loadedShader.shaderInf.file});
+            } else {
+                const loadedShader = self.shaders.getPtrByKey(shaderId);
+                alloc.free(loadedShader.data);
                 loadedShader.data = data;
-                loadedShader.timeStamp = newTimeStamp;
 
-                try shaderData.freshShaders.append(loadedShader.*);
+                try rendererQueue.append(.{ .addShader = .{ .shaderId = shaderId, .loadedShader = loadedShader.* } });
                 std.debug.print("Hotloaded: {s}\n", .{loadedShader.shaderInf.file});
             }
         }
+
+        self.shadersToCompile.clear();
     }
 };
 

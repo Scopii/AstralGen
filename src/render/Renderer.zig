@@ -8,19 +8,19 @@ const RendererQueue = @import("RendererQueue.zig").RendererQueue;
 const ResourceMan = @import("sys/ResourceMan.zig").ResourceMan;
 const CmdRecorder = @import("sys/CmdRecorder.zig").CmdRecorder;
 const WindowId = @import("../.configs/idConfig.zig").WindowId;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const UiNode = @import("types/pass/RenderNode.zig").UiNode;
 const ShaderMan = @import("sys/ShaderMan.zig").ShaderMan;
 const Scheduler = @import("sys/Scheduler.zig").Scheduler;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
+const Window = @import("../window/Window.zig").Window;
 const Context = @import("sys/Context.zig").Context;
 const rc = @import("../.configs/renderConfig.zig");
 const FrameData = @import("../App.zig").FrameData;
 const vk = @import("../.modules/vk.zig").c;
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-
-const Window = @import("../window/Window.zig").Window;
 
 pub const Renderer = struct {
     alloc: Allocator,
@@ -70,7 +70,7 @@ pub const Renderer = struct {
                 .updateBuffer => |inf| try self.resMan.updateBuf(inf.bufId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
                 .updateBufferSegment => |inf| try self.resMan.updateBufSegment(inf.bufId, self.scheduler.flightId, inf.data, inf.elementOffset),
                 .updateTexture => |inf| try self.resMan.updateTex(inf.texId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
-                .addShader => |loadedShader| try self.addShaders(&[_]LoadedShader{loadedShader}),
+                .addShader => |inf| try self.addShaders(inf.shaderId, inf.loadedShader),
                 .removeTexture => |texId| try self.resMan.removeTex(texId, self.scheduler.totalFrames),
                 .removeBuffer => |bufId| try self.resMan.removeBuf(bufId, self.scheduler.totalFrames),
                 .updateWindowState => |window| try self.updateWindowStates(&[_]Window{window}),
@@ -126,21 +126,18 @@ pub const Renderer = struct {
         self.scheduler.endFrame();
     }
 
-    fn addShaders(self: *Renderer, loadedShaders: []const LoadedShader) !void {
-        for (loadedShaders) |loadedShader| {
-            const shaderTyp = loadedShader.shaderInf.typ;
-            const isSpecial = if (shaderTyp == .meshNoTask or shaderTyp == .meshWithTask or shaderTyp == .task) true else false;
+    fn addShaders(self: *Renderer, shaderId: ShaderId, loadedShader: LoadedShader) !void {
+        const shaderTyp = loadedShader.shaderInf.typ;
+        const isSpecial = if (shaderTyp == .meshNoTask or shaderTyp == .meshWithTask or shaderTyp == .task) true else false;
 
-            if (self.context.meshTaskSupp == false and isSpecial == true) {
-                std.debug.print("Mesh/Task Shaders not Supported by Device! Shaders ignored!\n", .{});
-                continue;
-            }
-
-            if (self.shaderMan.isShaderIdUsed(loadedShader.shaderInf.id.val()) == true) {
-                _ = vk.vkDeviceWaitIdle(self.context.gpi);
-                break;
-            }
+        if (self.context.meshTaskSupp == false and isSpecial == true) {
+            std.debug.print("Mesh/Task Shaders not Supported by Device! Shaders ignored!\n", .{});
+            return;
         }
-        try self.shaderMan.createShaders(loadedShaders, &self.resMan);
+
+        if (self.shaderMan.isShaderIdUsed(shaderId.val()) == true) {
+            _ = vk.vkDeviceWaitIdle(self.context.gpi);
+        }
+        try self.shaderMan.createShaders(shaderId, loadedShader, &self.resMan);
     }
 };
