@@ -8,7 +8,7 @@ pub fn IndexBuffer(comptime BufType: type) type {
     return struct {
         buf: BufType,
         access: vhE.PipeAccess = .IndexRead,
-        stage: vhE.PipeStage = .VertexInput,
+        stage: vhE.PipeStage = .IndexInput,
         indexType: vk.VkIndexType = vk.VK_INDEX_TYPE_UINT32,
 
         pub fn swapBuf(self: @This(), newBuf: anytype) IndexBuffer(@TypeOf(newBuf)) {

@@ -3,7 +3,7 @@ const KeyEvent = @import("InputSys.zig").KeyEvent;
 const std = @import("std");
 
 pub const InputQueue = struct {
-    inputEvents: FixedList(InputEvent, 127) = .{},
+    inputEvents: FixedList(InputEvent, 1000) = .{},
 
     pub fn append(self: *InputQueue, inputEvent: InputEvent) void {
         self.inputEvents.append(inputEvent) catch |err| std.debug.print("InputQueue.appendEvent failed: {}\n", .{err});

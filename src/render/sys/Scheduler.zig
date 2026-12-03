@@ -62,19 +62,17 @@ pub const Scheduler = struct {
     }
 
     pub fn queuePresent(_: *Scheduler, swapMan: *SwapchainMan, queue: Queue) !void {
-        var handles: [rc.MAX_WINDOWS]vk.VkSwapchainKHR = undefined;
-        var imgIndices: [rc.MAX_WINDOWS]u32 = undefined;
-        var waitSems: [rc.MAX_WINDOWS]vk.VkSemaphore = undefined;
-
-        const targetIndices = swapMan.getTargetsIndices();
-
-        for (targetIndices, 0..) |index, i| {
+        for (swapMan.getTargetsIndices()) |index| {
             const swapchain = swapMan.getTargetByIndex(index);
-            handles[i] = swapchain.handle;
-            imgIndices[i] = swapchain.curIndex;
-            waitSems[i] = swapchain.renderSems[swapchain.curIndex];
+            const result = try queue.present(
+                swapchain.handle,
+                swapchain.curIndex,
+                swapchain.renderSems[swapchain.curIndex],
+            );
+            if (result == vk.VK_SUBOPTIMAL_KHR or result == vk.VK_ERROR_OUT_OF_DATE_KHR) {
+                swapchain.needsRecreation = true;
+            }
         }
-        try queue.present(handles[0..targetIndices.len], imgIndices[0..targetIndices.len], waitSems[0..targetIndices.len]);
     }
 
     pub fn waitForGPU(self: *Scheduler) !void {

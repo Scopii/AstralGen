@@ -10,7 +10,7 @@ pub const Queue = struct {
     pub fn init(gpi: vk.VkDevice, family: u32, index: u32) Queue {
         var queue: vk.VkQueue = undefined;
         vk.vkGetDeviceQueue(gpi, family, index, &queue);
-        
+
         return .{
             .handle = queue,
             .family = family,
@@ -30,19 +30,21 @@ pub const Queue = struct {
         try vhF.check(vk.vkQueueSubmit2(self.handle, 1, &submitInf, null), "Failed main submission");
     }
 
-    pub fn present(self: *const Queue, handles: []vk.VkSwapchainKHR, imgIndices: []u32, waitSems: []vk.VkSemaphore) !void {
+    pub fn present(self: *const Queue, handle: vk.VkSwapchainKHR, imgIndex: u32, waitSem: vk.VkSemaphore) !vk.VkResult {
         const presentInf = vk.VkPresentInfoKHR{
             .sType = vk.VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
-            .waitSemaphoreCount = @intCast(waitSems.len),
-            .pWaitSemaphores = waitSems.ptr,
-            .swapchainCount = @intCast(handles.len),
-            .pSwapchains = handles.ptr,
-            .pImageIndices = imgIndices.ptr,
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores = &waitSem,
+            .swapchainCount = 1,
+            .pSwapchains = &handle,
+            .pImageIndices = &imgIndex,
+            .pResults = null,
         };
 
         const result = vk.vkQueuePresentKHR(self.handle, &presentInf);
         if (result != vk.VK_SUCCESS and result != vk.VK_ERROR_OUT_OF_DATE_KHR and result != vk.VK_SUBOPTIMAL_KHR) {
             try vhF.check(result, "Failed to present swapchain image");
         }
+        return result;
     }
 };

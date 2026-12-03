@@ -114,8 +114,8 @@ pub const RenderCompilerSys = struct {
                 .createTex => |texId| self.texStates.upsert(texId, .{}),
                 .destroyBuf => |bufId| self.bufStates.remove(bufId),
                 .destroyTex => |texId| self.texStates.remove(texId),
-                .updateBuf => |bufId| try bufBarrier(self, bufId, .Transfer, .TransferWrite),
-                .updateTex => |texId| try texBarrier(self, texId, .Transfer, .TransferWrite, .TransferDst, false),
+                .updateBuf => |bufId| try bufBarrier(self, bufId, .Copy, .TransferWrite),
+                .updateTex => |texId| try texBarrier(self, texId, .Copy, .TransferWrite, .TransferDst, false),
             }
         }
     }
@@ -221,8 +221,8 @@ pub const RenderCompilerSys = struct {
             const firstUse = try swapchainBarrier(self, uiNode.windowId, .ColorAtt, .ColorAttReadWrite, .Attachment);
             try setColorAttSwapchain(self, uiNode.windowId, firstUse);
             try setOutputExtentSwapchain(self, uiNode.windowId);
-            try bufBarrier(self, imguiVB, .VertexInput, .VertexAttributeRead);
-            try bufBarrier(self, imguiIB, .VertexInput, .IndexRead);
+            try bufBarrier(self, imguiVB, .VertexAttributeInput, .VertexAttributeRead);
+            try bufBarrier(self, imguiIB, .IndexInput, .IndexRead);
 
             for (uiDrawList) |uiDraw| {
                 const texPassId = try registry.getTexturePassId(uiDraw.drawTex.get());

@@ -109,7 +109,7 @@ pub const Cmd = struct {
         self.bufBarriers = 0;
         self.memBarriers = 0;
 
-        try vhF.check(vk.vkResetCommandBuffer(self.handle, 0), "could not reset Cmd");
+        // try vhF.check(vk.vkResetCommandBuffer(self.handle, 0), "could not reset Cmd"); // CURRENTLY RESETTING WHOLE CMD POOL!
         try vhF.check(vk.vkBeginCommandBuffer(self.handle, &beginInf), "could not Begin Cmd");
     }
 
@@ -737,39 +737,29 @@ pub const Cmd = struct {
         }
 
         // Color & Blending
-        const blendEnable = @intFromEnum(new.colorBlend);
-        const colorBlendAttachments = [8]vk.VkBool32{ blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable };
         if (force or cur.colorBlend != new.colorBlend) {
+            const blendEnable = @intFromEnum(new.colorBlend);
+            const colorBlendAttachments = [8]vk.VkBool32{ blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable };
             vkFn.vkCmdSetColorBlendEnableEXT.?(cmd, 0, 8, &colorBlendAttachments);
             stateChanges += 1;
         }
 
-        const oldBlendEquation = vk.VkColorBlendEquationEXT{
-            .srcColorBlendFactor = @intFromEnum(cur.colorBlendEquation.srcColor),
-            .dstColorBlendFactor = @intFromEnum(cur.colorBlendEquation.dstColor),
-            .colorBlendOp = @intFromEnum(cur.colorBlendEquation.colorOperation),
-            .srcAlphaBlendFactor = @intFromEnum(cur.colorBlendEquation.srcAlpha),
-            .dstAlphaBlendFactor = @intFromEnum(cur.colorBlendEquation.dstAlpha),
-            .alphaBlendOp = @intFromEnum(cur.colorBlendEquation.alphaOperation),
-        };
-
-        const blendEquation = vk.VkColorBlendEquationEXT{
-            .srcColorBlendFactor = @intFromEnum(new.colorBlendEquation.srcColor),
-            .dstColorBlendFactor = @intFromEnum(new.colorBlendEquation.dstColor),
-            .colorBlendOp = @intFromEnum(new.colorBlendEquation.colorOperation),
-            .srcAlphaBlendFactor = @intFromEnum(new.colorBlendEquation.srcAlpha),
-            .dstAlphaBlendFactor = @intFromEnum(new.colorBlendEquation.dstAlpha),
-            .alphaBlendOp = @intFromEnum(new.colorBlendEquation.alphaOperation),
-        };
-        const equations = [8]vk.VkColorBlendEquationEXT{ blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation };
-        if (force or !std.meta.eql(oldBlendEquation, blendEquation)) {
+        if (force or !std.meta.eql(cur.colorBlendEquation, new.colorBlendEquation)) {
+            const blendEquation = vk.VkColorBlendEquationEXT{
+                .srcColorBlendFactor = @intFromEnum(new.colorBlendEquation.srcColor),
+                .dstColorBlendFactor = @intFromEnum(new.colorBlendEquation.dstColor),
+                .colorBlendOp = @intFromEnum(new.colorBlendEquation.colorOperation),
+                .srcAlphaBlendFactor = @intFromEnum(new.colorBlendEquation.srcAlpha),
+                .dstAlphaBlendFactor = @intFromEnum(new.colorBlendEquation.dstAlpha),
+                .alphaBlendOp = @intFromEnum(new.colorBlendEquation.alphaOperation),
+            };
+            const equations = [8]vk.VkColorBlendEquationEXT{ blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation };
             vkFn.vkCmdSetColorBlendEquationEXT.?(cmd, 0, 8, &equations);
             stateChanges += 1;
         }
 
-        const oldBlendConsts = [4]f32{ cur.blendConstants.red, cur.blendConstants.green, cur.blendConstants.blue, cur.blendConstants.alpha };
-        const blendConsts = [4]f32{ new.blendConstants.red, new.blendConstants.green, new.blendConstants.blue, new.blendConstants.alpha };
-        if (force or !std.meta.eql(oldBlendConsts, blendConsts)) {
+        if (force or !std.meta.eql(cur.blendConstants, new.blendConstants)) {
+            const blendConsts = [4]f32{ new.blendConstants.red, new.blendConstants.green, new.blendConstants.blue, new.blendConstants.alpha };
             vk.vkCmdSetBlendConstants(cmd, &blendConsts);
             stateChanges += 1;
         }

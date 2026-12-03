@@ -34,7 +34,7 @@ pub const ShaderSys = struct {
         for (self.shaders.getConstItems()) |*loadedShader| alloc.free(loadedShader.data);
     }
 
-    pub fn forceCompile(self: *ShaderData, renderRegistry: *const RenderRegistryData, shaderName: []const u8) !void {
+    pub fn queueCompilation(self: *ShaderData, renderRegistry: *const RenderRegistryData, shaderName: []const u8) !void {
         const shaderId = try renderRegistry.getShaderId(shaderName);
         const shaderInf = try renderRegistry.getShaderDefinition(shaderId);
         self.shadersToCompile.upsert(shaderId, shaderInf);

@@ -110,10 +110,10 @@ pub const App = struct {
 
         if (sc.SHADER_STARTUP_COMPILATION == true) ShaderSys.forceCompileAll(&self.data.shader, &self.data.renderRegistry);
 
-        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "imguiVertex.spv");
-        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "imguiFrag.spv");
-        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "compositeVert.spv");
-        try ShaderSys.forceCompile(&self.data.shader, &self.data.renderRegistry, "compositeFrag.spv");
+        try ShaderSys.queueCompilation(&self.data.shader, &self.data.renderRegistry, "imguiVertex.spv");
+        try ShaderSys.queueCompilation(&self.data.shader, &self.data.renderRegistry, "imguiFrag.spv");
+        try ShaderSys.queueCompilation(&self.data.shader, &self.data.renderRegistry, "compositeVert.spv");
+        try ShaderSys.queueCompilation(&self.data.shader, &self.data.renderRegistry, "compositeFrag.spv");
 
         for (0..rc.ENTITY_COUNT) |_| _ = try self.data.entityData.createRandomRenderEntity(&self.rng);
 

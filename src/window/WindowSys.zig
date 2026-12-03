@@ -240,9 +240,14 @@ pub const WindowSys = struct {
                 self.mainWindow = window;
                 return; // Should not append window changes?
             },
-            sdl.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.SDL_EVENT_WINDOW_RESIZED => {
+            sdl.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => { // (alternative) sdl.SDL_EVENT_WINDOW_RESIZED
                 self.updateCounter += 1;
-                window.extent = window.getPixelExtent();
+
+                const newExtent = window.getPixelExtent();
+                if (window.extent.height == newExtent.height and window.extent.width == newExtent.width) return;
+                if (window.state != .active or window.extent.width == 0 or window.extent.height == 0) return;
+                
+                window.extent = newExtent;
                 window.setState(.needUpdate);
             },
             sdl.SDL_EVENT_WINDOW_CLOSE_REQUESTED => {

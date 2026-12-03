@@ -78,7 +78,7 @@ pub const RENDER_COMPILER_DEBUG = false;
 // Rendering, Swapchains and Windows
 pub const EARLY_GPU_WAIT = true; // (Reflex Mode)
 pub const MAX_IN_FLIGHT: u16 = 2; // (Frames)
-pub const DESIRED_SWAPCHAIN_IMAGES: u8 = 3;
+pub const DESIRED_SWAPCHAIN_IMAGES: u8 = MAX_IN_FLIGHT + 1;
 pub const DISPLAY_MODE = vk.VK_PRESENT_MODE_IMMEDIATE_KHR; //vk.VK_PRESENT_MODE_IMMEDIATE_KHR
 pub const INITIAL_SWAPCHAIN_COLOR: ClearColor = .{ .R = 0.0, .G = 0.0, .B = 0.1, .A = 1.0 };
 pub const COMPOSITE_TEX_STRETCH = false;

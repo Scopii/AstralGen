@@ -10,7 +10,7 @@ pub fn VertexBuffer(comptime BufType: type) type {
         binding: u32,
         stride: u32,
         access: vhE.PipeAccess = .VertexAttributeRead,
-        stage: vhE.PipeStage = .VertexInput,
+        stage: vhE.PipeStage = .VertexAttributeInput,
         inputRate: vk.VkVertexInputRate = vk.VK_VERTEX_INPUT_RATE_VERTEX,
 
         pub fn swapBuf(self: @This(), newBuf: anytype) VertexBuffer(@TypeOf(newBuf)) {
