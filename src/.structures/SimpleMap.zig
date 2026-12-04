@@ -155,8 +155,8 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
 
         pub inline fn getPtrByKeySave(self: *Self, key: keyType) ?*ItemType {
             const castedKey: smallKeyType = @intCast(toRaw(key));
-            if (self.keys[castedKey] == sentinel) return null;
-            return &self.items[castedKey];
+            const index = self.keys[castedKey];
+            return if (index == sentinel) null else &self.items[index];
         }
 
         pub inline fn getConstPtrByKey(self: *const Self, key: keyType) *const ItemType {
@@ -166,8 +166,8 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
 
         pub inline fn getConstPtrByKeySave(self: *const Self, key: keyType) ?*const ItemType {
             const castedKey: smallKeyType = @intCast(toRaw(key));
-            if (self.keys[castedKey] == sentinel) return null;
-            return &self.items[self.keys[castedKey]];
+            const index = self.keys[castedKey];
+            return if (index == sentinel) null else &self.items[index];
         }
 
         pub inline fn getByIndex(self: *const Self, index: u32) ItemType {

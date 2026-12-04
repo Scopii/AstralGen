@@ -1,8 +1,8 @@
-const RenderNode = @import("../render/types/pass/RenderNode.zig").RenderNode;
-const LoadedShader = @import("../shader/LoadedShader.zig").LoadedShader;
+const AlignedShaderData = @import("../shader/ShaderData.zig").AlignedShaderData;
 const UnionList = @import("../.structures/UnionList.zig").UnionList;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
+const ShaderDef = @import("../shader/ShaderDef.zig").ShaderDef;
 const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const BufId = @import("../.configs/idConfig.zig").BufId;
@@ -23,5 +23,5 @@ pub const RendererEvent = union(enum) {
     removeBuffer: BufId,
     updateWindowState: Window,
 
-    addShader: struct { shaderId: ShaderId ,loadedShader: LoadedShader},
+    addShader: struct { shaderId: ShaderId, shaderDef: ShaderDef, data: AlignedShaderData },
 };

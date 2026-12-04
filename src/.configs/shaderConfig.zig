@@ -1,8 +1,10 @@
-const ShaderInf = @import("../shader/ShaderInf.zig").ShaderInf;
+const ShaderDef = @import("../shader/ShaderDef.zig").ShaderDef;
 
 // Shader Compilation
+pub const SHADER_ENSURE_FILE = true;
 pub const SHADER_HOTLOAD = true;
-pub const SHADER_STARTUP_COMPILATION = false;
+pub const SHADER_LAUNCH_COMPILE_ALL = false;
+pub const SHADER_COMPILE_FIRST_USE = false;
 pub const SHADER_MAX = 64;
 // Paths
 pub const ROOT_PATH: []const u8 = "../..";
@@ -10,29 +12,29 @@ pub const SHADER_PATH: []const u8 = "src/.assets/passes";
 pub const SPRV_PATH: []const u8 = "zig-out/shaders";
 
 // Shaders
-// pub const cullTestComp = ShaderInf.init(20, .comp, "cullTest/comp.slang", "cullTestComp.spv");
-// pub const cullTestMesh = ShaderInf.init(22, .meshNoTask, "cullTest/mesh.slang", "cullTestMesh.spv");
-// pub const cullTestFrag = ShaderInf.init(24, .frag, "cullTest/frag.slang", "cullTestFrag.spv");
+// pub const cullTestComp = ShaderDef.init(20, .comp, "cullTest/comp.slang", "cullTestComp.spv");
+// pub const cullTestMesh = ShaderDef.init(22, .meshNoTask, "cullTest/mesh.slang", "cullTestMesh.spv");
+// pub const cullTestFrag = ShaderDef.init(24, .frag, "cullTest/frag.slang", "cullTestFrag.spv");
 
-pub const quantComp = ShaderInf.init(.comp, "quant/comp.slang", "quantComp.spv");
-pub const quantGrid = ShaderInf.init(.meshNoTask, "quant/mesh.slang", "quantMesh.spv");
-pub const quantPlane = ShaderInf.init(.meshNoTask, "quant/mesh2.slang", "quantMesh2.spv");
-pub const frustumMesh = ShaderInf.init(.meshNoTask, "quant/frustumMesh.slang", "frustumMesh.spv");
-pub const quantFrag = ShaderInf.init(.frag, "quant/frag.slang", "quantFrag.spv");
+pub const quantComp = ShaderDef.init(.comp, "quant/comp.slang", "quantComp.spv");
+pub const quantGrid = ShaderDef.init(.meshNoTask, "quant/mesh.slang", "quantMesh.spv");
+pub const quantPlane = ShaderDef.init(.meshNoTask, "quant/mesh2.slang", "quantMesh2.spv");
+pub const frustumMesh = ShaderDef.init(.meshNoTask, "quant/frustumMesh.slang", "frustumMesh.spv");
+pub const quantFrag = ShaderDef.init(.frag, "quant/frag.slang", "quantFrag.spv");
 
-pub const editorGridMesh = ShaderInf.init(.meshNoTask, "editorGrid/mesh.slang", "editorGridMesh.spv");
-pub const editorGridFrag = ShaderInf.init(.frag, "editorGrid/frag.slang", "editorGridFrag.spv");
+pub const editorGridMesh = ShaderDef.init(.meshNoTask, "editorGrid/mesh.slang", "editorGridMesh.spv");
+pub const editorGridFrag = ShaderDef.init(.frag, "editorGrid/frag.slang", "editorGridFrag.spv");
 
-pub const t1Comp = ShaderInf.init(.comp, "compTest/comp.slang", "t1Comp.spv");
+pub const t1Comp = ShaderDef.init(.comp, "compTest/comp.slang", "t1Comp.spv");
 
-pub const imguiVert = ShaderInf.init(.vert, "Imgui/vertex.slang", "imguiVertex.spv");
-pub const imguiFrag = ShaderInf.init(.frag, "Imgui/frag.slang", "imguiFrag.spv");
+pub const imguiVert = ShaderDef.init(.vert, "Imgui/vertex.slang", "imguiVertex.spv");
+pub const imguiFrag = ShaderDef.init(.frag, "Imgui/frag.slang", "imguiFrag.spv");
 
-pub const depthViewComp = ShaderInf.init(.comp, "depthView/reverseZcomp.slang", "depthViewComp.spv");
-pub const compositeVert = ShaderInf.init(.vert, "composite/vert.slang", "compositeVert.spv");
-pub const compositeFrag = ShaderInf.init(.frag, "composite/frag.slang", "compositeFrag.spv");
+pub const depthViewComp = ShaderDef.init(.comp, "depthView/reverseZcomp.slang", "depthViewComp.spv");
+pub const compositeVert = ShaderDef.init(.vert, "composite/vert.slang", "compositeVert.spv");
+pub const compositeFrag = ShaderDef.init(.frag, "composite/frag.slang", "compositeFrag.spv");
 
-pub const SHADER_DEFINITIONS: []const ShaderInf = &.{
+pub const SHADER_DEFINITIONS: []const ShaderDef = &.{
     // cullTestComp,
     // cullTestMesh,
     // cullTestFrag,

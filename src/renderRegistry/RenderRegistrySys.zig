@@ -9,7 +9,7 @@ const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
 const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;
-const ShaderInf = @import("../shader/ShaderInf.zig").ShaderInf;
+const ShaderDef = @import("../shader/ShaderDef.zig").ShaderDef;
 const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const rc = @import("../.configs/renderConfig.zig");
@@ -49,7 +49,7 @@ pub const RenderRegistrySys = struct {
         self.texPassIdMap.deinit();
     }
 
-    pub fn addShaderDefinition(self: *RenderRegistryData, shaderName: []const u8, shaderDef: ShaderInf) !void {
+    pub fn addShaderDefinition(self: *RenderRegistryData, shaderName: []const u8, shaderDef: ShaderDef) !void {
         if (self.shaderIdMap.contains(shaderName) == true) {
             std.debug.print("ERROR: Shader Definition ({s}) already Exists\n", .{shaderName});
             return error.ShaderNameAlreadyExists;

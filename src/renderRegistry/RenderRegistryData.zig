@@ -2,7 +2,7 @@ const Pass = @import("../render/types/pass/PassDefinition.zig").Pass;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
-const ShaderInf = @import("../shader/ShaderInf.zig").ShaderInf;
+const ShaderDef = @import("../shader/ShaderDef.zig").ShaderDef;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
 const PassId = @import("../.configs/idConfig.zig").PassId;
 const String = @import("../globalHelper.zig").String;
@@ -20,7 +20,7 @@ pub const RenderRegistryData = struct {
     shaderPool: KeyPool(u8, sc.SHADER_MAX) = .{},
     shaderIdMap: std.StringHashMap(ShaderId) = undefined,
     shaderNames: [sc.SHADER_MAX]String(30, "SHADER_NAME_EMPTY") = @splat(.{}),
-    shaderDefinitions: LinkedMap(ShaderInf, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
+    shaderDefinitions: LinkedMap(ShaderDef, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
 
     bufPool: KeyPool(u16, rc.BUF_MAX) = .{},
     bufPassIdMap: std.StringHashMap(BufPassId) = undefined,
@@ -49,7 +49,7 @@ pub const RenderRegistryData = struct {
         };
     }
 
-    pub fn getShaderDefinition(self: *const RenderRegistryData, shaderId: ShaderId) !ShaderInf {
+    pub fn getShaderDefinition(self: *const RenderRegistryData, shaderId: ShaderId) !ShaderDef {
         return if (self.shaderDefinitions.isKeyUsed(shaderId) == true) self.shaderDefinitions.getByKey(shaderId) else error.ShaderIdHasNoDefinition;
     }
 

@@ -1,17 +1,18 @@
-const LoadedShader = @import("../../../shader/LoadedShader.zig").LoadedShader;
+const AlignedShaderData = @import("../../../shader/ShaderData.zig").AlignedShaderData;
+const ShaderDef = @import("../../../shader/ShaderDef.zig").ShaderDef;
 const ResourceMan = @import("../../sys/ResourceMan.zig").ResourceMan;
 const SpecData = @import("../../help/Types.zig").SpecData;
+const vkFn = @import("../../../.modules/vk.zig").vkFn;
 const vk = @import("../../../.modules/vk.zig").c;
 const vhF = @import("../../help/Functions.zig");
-const vkFn = @import("../../../.modules/vk.zig").vkFn;
 const vhE = @import("../../help/Enums.zig");
 
 pub const Shader = struct {
     handle: vk.VkShaderEXT,
     stage: vhE.ShaderStage,
 
-    pub fn init(gpi: vk.VkDevice, shader: LoadedShader, resMan: *const ResourceMan) !Shader {
-        const stageEnum = shader.shaderInf.typ;
+    pub fn init(gpi: vk.VkDevice, shaderDef: ShaderDef, data: AlignedShaderData, resMan: *const ResourceMan) !Shader {
+        const stageEnum = shaderDef.typ;
         const vkStage = vhF.getShaderBit(stageEnum);
 
         var flags: vk.VkShaderCreateFlagsEXT = vk.VK_SHADER_CREATE_DESCRIPTOR_HEAP_BIT_EXT;
@@ -93,8 +94,8 @@ pub const Shader = struct {
             .stage = vkStage,
             .nextStage = nextStage,
             .codeType = vk.VK_SHADER_CODE_TYPE_SPIRV_EXT,
-            .codeSize = shader.data.len,
-            .pCode = @ptrCast(shader.data.ptr),
+            .codeSize = data.len,
+            .pCode = @ptrCast(data.ptr),
             .pName = "main",
             .setLayoutCount = 0,
             .pSetLayouts = null,

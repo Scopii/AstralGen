@@ -18,7 +18,7 @@ pub const BufferSlot = @import("../../../src/render/types/pass/BufferUse.zig").B
 pub const TextureStringLink = @import("../../../src/renderGraph/components.zig").TextureStringLink;
 pub const BufferStringLink = @import("../../../src/renderGraph/components.zig").BufferStringLink;
 
-pub const ShaderInf = @import("../../../src/shader/ShaderInf.zig").ShaderInf;
+pub const ShaderDef = @import("../../../src/shader/ShaderDef.zig").ShaderDef;
 
 pub const BufPassId = @import("../../.configs/idConfig.zig").BufPassId;
 pub const TexPassId = @import("../../.configs/idConfig.zig").TexPassId;

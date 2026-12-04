@@ -11,11 +11,11 @@ const PassLink = @import("../../../renderGraph/components.zig").PassLink;
 const VertexBufferSlot = @import("VertexBufferUse.zig").VertexBufSlot;
 const VertexBufferFill = @import("VertexBufferUse.zig").VertexBufFill;
 const VertexAttribute = @import("VertexAttribute.zig").VertexAttribute;
-const IndexBufferSlot = @import("IndexBufferUse.zig").IndexBufSlot;
-const IndexBufferFill = @import("IndexBufferUse.zig").IndexBufFill;
 const BufPassId = @import("../../../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../../../.configs/idConfig.zig").TexPassId;
-const ShaderInf = @import("../../../shader/ShaderInf.zig").ShaderInf;
+const ShaderDef = @import("../../../shader/ShaderDef.zig").ShaderDef;
+const IndexBufferSlot = @import("IndexBufferUse.zig").IndexBufSlot;
+const IndexBufferFill = @import("IndexBufferUse.zig").IndexBufFill;
 const RenderState = @import("../pass/RenderState.zig").RenderState;
 const PassId = @import("../../../.configs/idConfig.zig").PassId;
 const ColorAttSlot = @import("AttachmentUse.zig").ColorAttSlot;
@@ -110,7 +110,7 @@ const AttributeCounts = struct {
 };
 
 pub const PassProperty = union(enum) {
-    shaderInf: ShaderInf,
+    shaderInf: ShaderDef,
     bufSlot: BufferFill,
     texSlot: TextureFill,
 
@@ -129,7 +129,7 @@ pub const PassProperty = union(enum) {
 };
 
 pub const PassAttribute = union(enum) {
-    shaderInf: ShaderInf,
+    shaderInf: ShaderDef,
     bufSlot: BufferSlot,
     texSlot: TextureSlot,
 
@@ -146,7 +146,7 @@ pub const PassAttribute = union(enum) {
     bufLink: BufferStringLink,
     passLink: PassLink,
 
-    pub fn shader(shaderInf: ShaderInf) PassAttribute {
+    pub fn shader(shaderInf: ShaderDef) PassAttribute {
         return .{ .shaderInf = shaderInf };
     }
 

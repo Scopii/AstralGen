@@ -1,9 +1,8 @@
-const FixedList = @import("../.structures/FixedList.zig").FixedList;
-const LoadedShader = @import("LoadedShader.zig").LoadedShader;
+const UnionList = @import("../.structures/UnionList.zig").UnionList;
 const std = @import("std");
 
 pub const ShaderQueue = struct {
-    shaderEvents: FixedList(ShaderEvent, 127) = .{},
+    shaderEvents: UnionList(ShaderEvent, 127) = .{},
 
     pub fn append(self: *ShaderQueue, rendererEvent: ShaderEvent) void {
         self.shaderEvents.append(rendererEvent) catch |err| std.debug.print("RendererQueue.appendEvent failed: {}\n", .{err});

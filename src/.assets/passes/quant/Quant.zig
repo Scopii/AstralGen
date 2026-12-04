@@ -120,8 +120,8 @@ pub const quantPlaneDebugPass = QuantTemplate(.{
 
 pub fn QuantTemplate(
     def: struct {
-        meshShader: p.ShaderInf,
-        fragShader: p.ShaderInf,
+        meshShader: p.ShaderDef,
+        fragShader: p.ShaderDef,
         string: []const u8,
         colorAtt: p.TextureStringLink,
         depthAtt: p.TextureStringLink,

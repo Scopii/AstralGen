@@ -1,10 +1,11 @@
 const RenderNodeRing = @import("../renderCompiler/RenderCompilerData.zig").RenderCompilerData.RenderNodeRing;
+const AlignedShaderData = @import("../shader/ShaderData.zig").AlignedShaderData;
 const RendererOutQueue = @import("RendererOutQueue.zig").RendererOutQueue;
 const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
-const LoadedShader = @import("../shader/LoadedShader.zig").LoadedShader;
 const RenderNode = @import("types/pass/RenderNode.zig").RenderNode;
 const SwapchainMan = @import("sys/SwapchainMan.zig").SwapchainMan;
 const RendererQueue = @import("RendererQueue.zig").RendererQueue;
+const ShaderDef = @import("../shader/ShaderDef.zig").ShaderDef;
 const ResourceMan = @import("sys/ResourceMan.zig").ResourceMan;
 const CmdRecorder = @import("sys/CmdRecorder.zig").CmdRecorder;
 const WindowId = @import("../.configs/idConfig.zig").WindowId;
@@ -70,7 +71,7 @@ pub const Renderer = struct {
                 .updateBuffer => |inf| try self.resMan.updateBuf(inf.bufId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
                 .updateBufferSegment => |inf| try self.resMan.updateBufSegment(inf.bufId, self.scheduler.flightId, inf.data, inf.elementOffset),
                 .updateTexture => |inf| try self.resMan.updateTex(inf.texId, self.scheduler.totalFrames, self.scheduler.flightId, inf.data),
-                .addShader => |inf| try self.addShaders(inf.shaderId, inf.loadedShader),
+                .addShader => |inf| try self.addShaders(inf.shaderId, inf.shaderDef, inf.data),
                 .removeTexture => |texId| try self.resMan.removeTex(texId, self.scheduler.totalFrames),
                 .removeBuffer => |bufId| try self.resMan.removeBuf(bufId, self.scheduler.totalFrames),
                 .updateWindowState => |window| try self.updateWindowStates(&[_]Window{window}),
@@ -122,8 +123,8 @@ pub const Renderer = struct {
         self.scheduler.endFrame();
     }
 
-    fn addShaders(self: *Renderer, shaderId: ShaderId, loadedShader: LoadedShader) !void {
-        const shaderTyp = loadedShader.shaderInf.typ;
+    fn addShaders(self: *Renderer, shaderId: ShaderId, shaderDef: ShaderDef, data: AlignedShaderData) !void {
+        const shaderTyp = shaderDef.typ;
         const isSpecial = if (shaderTyp == .meshNoTask or shaderTyp == .meshWithTask or shaderTyp == .task) true else false;
 
         if (self.context.meshTaskSupp == false and isSpecial == true) {
@@ -134,6 +135,6 @@ pub const Renderer = struct {
         if (self.shaderMan.isShaderIdUsed(shaderId.val()) == true) {
             _ = vk.vkDeviceWaitIdle(self.context.gpi);
         }
-        try self.shaderMan.createShaders(shaderId, loadedShader, &self.resMan);
+        try self.shaderMan.createShaders(shaderId, shaderDef, data, &self.resMan);
     }
 };
