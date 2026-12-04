@@ -75,9 +75,9 @@ const p = @import("../passImport.zig");
 // }
 
 pub const quantGridPass = QuantTemplate(.{
-    .string = "QuantGridMain",
-    .meshShader = sc.quantGrid,
-    .fragShader = sc.quantFrag,
+    .name = "QuantGridMain",
+    .meshShader = "QuantGrid",
+    .fragShader = "QuantFrag",
     .colorAtt = .{ .in = "GridTex" },
     .depthAtt = .{ .in = "GridDepthTex" },
     .indirectBuf = .{ .in = "QuantIndirectSB", .from = "QuantComp" },
@@ -86,9 +86,9 @@ pub const quantGridPass = QuantTemplate(.{
 });
 
 pub const quantGridDebugPass = QuantTemplate(.{
-    .string = "QuantGridDebug",
-    .meshShader = sc.quantGrid,
-    .fragShader = sc.quantFrag,
+    .name = "QuantGridDebug",
+    .meshShader = "QuantGrid",
+    .fragShader = "QuantFrag",
     .colorAtt = .{ .in = "DebugGridTex" },
     .depthAtt = .{ .in = "DebugGridDepthTex" },
     .indirectBuf = .{ .in = "QuantIndirectSB", .from = "QuantComp" },
@@ -97,9 +97,9 @@ pub const quantGridDebugPass = QuantTemplate(.{
 });
 
 pub const quantPlanePass = QuantTemplate(.{
-    .string = "QuantPlaneMain",
-    .meshShader = sc.quantPlane,
-    .fragShader = sc.quantFrag,
+    .name = "QuantPlaneMain",
+    .meshShader = "QuantPlane",
+    .fragShader = "QuantFrag",
     .colorAtt = .{ .in = "PlaneTex" },
     .depthAtt = .{ .in = "PlaneDepthTex" },
     .indirectBuf = .{ .in = "QuantIndirectSB", .from = "QuantComp" },
@@ -108,9 +108,9 @@ pub const quantPlanePass = QuantTemplate(.{
 });
 
 pub const quantPlaneDebugPass = QuantTemplate(.{
-    .string = "QuantPlaneDebug",
-    .meshShader = sc.quantPlane,
-    .fragShader = sc.quantFrag,
+    .name = "QuantPlaneDebug",
+    .meshShader = "QuantPlane",
+    .fragShader = "QuantFrag",
     .colorAtt = .{ .in = "DebugPlaneTex" },
     .depthAtt = .{ .in = "DebugPlaneDepthTex" },
     .indirectBuf = .{ .in = "QuantIndirectSB", .from = "QuantComp" },
@@ -120,9 +120,9 @@ pub const quantPlaneDebugPass = QuantTemplate(.{
 
 pub fn QuantTemplate(
     def: struct {
-        meshShader: p.ShaderDef,
-        fragShader: p.ShaderDef,
-        string: []const u8,
+        meshShader: []const u8,
+        fragShader: []const u8,
+        name: []const u8,
         colorAtt: p.TextureStringLink,
         depthAtt: p.TextureStringLink,
         indirectBuf: p.BufferStringLink,
@@ -131,7 +131,7 @@ pub fn QuantTemplate(
     },
 ) p.PassDefinition {
     return p.PassDefinition.init(.{
-        .name = def.string,
+        .name = def.name,
         .outputTex = def.colorAtt.in,
         .execution = .execTaskOrMeshIndirect(.{ .indirectBuf = def.indirectBuf.in, .bufOffset = 0 }),
         .attributes = &.{

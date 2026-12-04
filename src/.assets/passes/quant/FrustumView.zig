@@ -36,8 +36,8 @@ pub const frustumViewPass = p.PassDefinition.init(.{
     .outputTex = "DebugPlaneTex",
     .execution = .execTaskOrMesh(.{ .groupX = 1, .groupY = 1, .groupZ = 1 }),
     .attributes = &.{
-        p.PassAttrib.shader(sc.frustumMesh),
-        p.PassAttrib.shader(sc.quantFrag),
+        p.PassAttrib.shader("FrustumMesh"),
+        p.PassAttrib.shader("QuantFrag"),
         //
         p.PassAttrib.color(.{ .in = "DebugPlaneTex", .from = "QuantPlaneDebug" }, .ColorAtt, .ColorAttReadWrite, null), // .{ .R = 0.0, .G = 0.0, .B = 0.0, .A = 0.0 }
         p.PassAttrib.depthStencil(.{ .in = "DebugPlaneDepthTex", .from = "QuantPlaneDebug" }, .EarlyAndLateFragTest, .DepthStencilReadWrite, null), // Depth Barrier STILL in use!

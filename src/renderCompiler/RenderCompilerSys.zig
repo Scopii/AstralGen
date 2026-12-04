@@ -144,8 +144,8 @@ pub const RenderCompilerSys = struct {
         try texBarrier(self, hardwareTexId, .Fragment, .SampledRead, .ReadOnly, false);
 
         // Shaders
-        const compositeVertId = try registry.getShaderId("compositeVert.spv");
-        const compositeFragId = try registry.getShaderId("compositeFrag.spv");
+        const compositeVertId = try registry.getShaderId("CompositeVert");
+        const compositeFragId = try registry.getShaderId("CompositeFrag");
         try setShader(self, compositeVertId);
         try setShader(self, compositeFragId);
         try bindShaders(self);
@@ -231,8 +231,8 @@ pub const RenderCompilerSys = struct {
             }
 
             // Shaders
-            const imguiVertId = try registry.getShaderId("imguiVertex.spv");
-            const imguiFragId = try registry.getShaderId("imguiFrag.spv");
+            const imguiVertId = try registry.getShaderId("ImguiVert");
+            const imguiFragId = try registry.getShaderId("ImguiFrag");
             try setShader(self, imguiVertId);
             try setShader(self, imguiFragId);
             try bindShaders(self);
@@ -339,8 +339,7 @@ pub const RenderCompilerSys = struct {
 
         for (pass.passProperties.constSlice()) |attribute| {
             switch (attribute) {
-                .shaderInf => |shaderInf| {
-                    const shaderId = try registry.getShaderId(shaderInf.spvFile);
+                .shaderFill => |shaderId| {
                     try setShader(self, shaderId);
                 },
                 .bufSlot => |bufSlot| {

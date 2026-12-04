@@ -36,8 +36,8 @@ pub const editorGridGridDebugPass = p.PassDefinition.init(.{
     .outputTex = "DebugGridTex",
     .execution = .execTaskOrMesh(.{ .groupX = 1, .groupY = 1, .groupZ = 1 }),
     .attributes = &.{
-        p.PassAttrib.shader(sc.editorGridMesh),
-        p.PassAttrib.shader(sc.editorGridFrag),
+        p.PassAttrib.shader("EditorGridMesh"),
+        p.PassAttrib.shader("EditorGridFrag"),
         //
         p.PassAttrib.color(.{ .in = "DebugGridTex", .from = "QuantGridDebug" }, .ColorAtt, .ColorAttReadWrite, null), //.{ .R = 0.0, .G = 0.0, .B = 0.0, .A = 0.0 }
         p.PassAttrib.depthStencil(.{ .in = "DebugGridDepthTex", .from = "QuantGridDebug" }, .EarlyAndLateFragTest, .DepthStencilReadWrite, null),
@@ -57,8 +57,8 @@ pub const editorGridPlaneDebugPass = p.PassDefinition.init(.{
     .outputTex = "DebugPlaneTex",
     .execution = .execTaskOrMesh(.{ .groupX = 1, .groupY = 1, .groupZ = 1 }),
     .attributes = &.{
-        p.PassAttrib.shader(sc.editorGridMesh),
-        p.PassAttrib.shader(sc.editorGridFrag),
+        p.PassAttrib.shader("EditorGridMesh"),
+        p.PassAttrib.shader("EditorGridFrag"),
         //
         p.PassAttrib.color(.{ .in = "DebugPlaneTex", .from = "FrustumView" }, .ColorAtt, .ColorAttReadWrite, null), // .{ .R = 0.0, .G = 0.0, .B = 0.0, .A = 0.0 }
         p.PassAttrib.depthStencil(.{ .in = "DebugPlaneDepthTex", .from = "FrustumView" }, .EarlyAndLateFragTest, .DepthStencilReadWrite, null),

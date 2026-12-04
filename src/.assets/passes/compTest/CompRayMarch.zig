@@ -37,7 +37,7 @@ pub const compRayMarchPass = p.PassDefinition.init(.{
     .outputTex = "RayMarchTex",
     .execution = .execCompute(.{ .groupX = 8, .groupY = 8, .groupZ = 1, .outputTexDispatch = true }),
     .attributes = &.{
-        p.PassAttrib.shader(sc.t1Comp),
+        p.PassAttrib.shader("CompRayMarch"),
         //
         p.PassAttrib.buf(.{ .in = "EntitySB" }, .Compute, .StorageRead, 0),
         p.PassAttrib.buf(.{ .in = "MainCamUB" }, .Compute, .UniformRead, 1),

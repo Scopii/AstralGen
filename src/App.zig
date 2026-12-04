@@ -104,10 +104,6 @@ pub const App = struct {
     pub fn setupEntities(self: *App) !void {
         try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
 
-        for (sc.SHADER_DEFINITIONS) |shaderInf| {
-            try RenderRegistrySys.addShaderDefinition(&self.data.renderRegistry, shaderInf.spvFile, shaderInf);
-        }
-
         if (sc.SHADER_LAUNCH_COMPILE_ALL == true) ShaderSys.compileAll(&self.data.shader, &self.data.renderRegistry);
 
         // try ShaderSys.compile(&self.data.shader, &self.data.renderRegistry, "imguiVertex.spv");

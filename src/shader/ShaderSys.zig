@@ -40,8 +40,8 @@ pub const ShaderSys = struct {
     }
 
     pub fn compileAll(self: *ShaderData, renderRegistry: *const RenderRegistryData) void {
-        for (renderRegistry.shaderDefinitions.getConstItems(), 0..) |shaderDef, index| {
-            const shaderId = renderRegistry.shaderDefinitions.getKeyByIndex(@intCast(index));
+        for (renderRegistry.shaderDefs.getConstItems(), 0..) |shaderDef, index| {
+            const shaderId = renderRegistry.shaderDefs.getKeyByIndex(@intCast(index));
             self.shadersToCompile.upsert(shaderId, shaderDef);
         }
     }

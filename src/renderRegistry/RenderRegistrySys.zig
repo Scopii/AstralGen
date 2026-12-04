@@ -56,7 +56,7 @@ pub const RenderRegistrySys = struct {
         }
         const shaderId: ShaderId = .id(self.shaderPool.tryReserveKey() orelse return error.noFreeShaderId);
 
-        self.shaderDefinitions.upsert(shaderId, shaderDef);
+        self.shaderDefs.upsert(shaderId, shaderDef);
 
         const persistentNameSlot = &self.shaderNames[shaderId.val()];
         persistentNameSlot.* = try .string(shaderName);
@@ -68,7 +68,7 @@ pub const RenderRegistrySys = struct {
 
     pub fn changeShaderDefinition(self: *RenderRegistryData, shaderName: []const u8, shaderDef: ShaderDef) !void {
         if (self.shaderIdMap.get(shaderName)) |shaderId| {
-            self.shaderDefinitions.update(shaderId, shaderDef);
+            self.shaderDefs.update(shaderId, shaderDef);
             self.updateCounter += 1;
         } else return error.ShaderDefinitionDoesNotExist;
     }
@@ -76,7 +76,7 @@ pub const RenderRegistrySys = struct {
     pub fn removeShaderDefinition(self: *RenderRegistryData, shaderName: []const u8) void {
         if (self.shaderIdMap.get(shaderName)) |shaderId| {
             self.shaderIdMap.remove(shaderName);
-            self.shaderDefinitions.remove(shaderId);
+            self.shaderDefs.remove(shaderId);
             self.shaderPool.freeKey(shaderId.val());
 
             self.updateCounter += 1;
@@ -93,6 +93,18 @@ pub const RenderRegistrySys = struct {
         }
         const passId: PassId = .id(self.passPool.tryReserveKey() orelse return error.noFreePassId);
 
+        const pass = try resolvePassDefinition(self, passDef);
+
+        self.passes.upsert(passId, pass);
+        const persistentNameSlot = &self.passNames[passId.val()];
+        persistentNameSlot.* = try .string(passName);
+
+        self.passIdMap.putAssumeCapacity(persistentNameSlot.get(), passId);
+
+        self.updateCounter += 1;
+    }
+
+    fn resolvePassDefinition(self: *RenderRegistryData, passDef: PassDefinition) !Pass {
         var pass: Pass = .{
             .name = passDef.name,
             .renderScaling = passDef.renderScaling,
@@ -113,7 +125,7 @@ pub const RenderRegistrySys = struct {
 
         for (passDef.passAttributes.constSlice()) |passAttrib| {
             const newProperty: PassProperty = switch (passAttrib) {
-                .shaderInf => |shaderInf| .{ .shaderInf = shaderInf },
+                .shaderSlot => |shaderSlot| .{ .shaderFill = try self.getShaderId(shaderSlot) },
 
                 .vertexAttribute => |vertexAttribute| .{ .vertexAttribute = vertexAttribute },
 
@@ -153,18 +165,12 @@ pub const RenderRegistrySys = struct {
             try pass.passProperties.append(newProperty);
         }
 
-        self.passes.upsert(passId, pass);
-        const persistentNameSlot = &self.passNames[passId.val()];
-        persistentNameSlot.* = try .string(passName);
-
-        self.passIdMap.putAssumeCapacity(persistentNameSlot.get(), passId);
-
-        self.updateCounter += 1;
+        return pass;
     }
 
     pub fn changePassDefinition(self: *RenderRegistryData, passName: []const u8, passDef: PassDefinition) !void {
         if (self.passIdMap.get(passName)) |passId| {
-            self.passes.update(passId, passDef);
+            self.passes.update(passId, try resolvePassDefinition(self, passDef));
             self.updateCounter += 1;
         } else return error.PassDefinitionDoesNotExist;
     }
@@ -186,7 +192,7 @@ pub const RenderRegistrySys = struct {
         }
         const texPassId: TexPassId = .id(self.texPool.tryReserveKey() orelse return error.noFreeTexPassId);
 
-        self.texDefinitions.upsert(texPassId, newTexDesc);
+        self.texDefs.upsert(texPassId, newTexDesc);
 
         const persistentNameSlot = &self.texNames[texPassId.val()];
         persistentNameSlot.* = try .string(newName);
@@ -198,7 +204,7 @@ pub const RenderRegistrySys = struct {
 
     pub fn changeTextureDefinition(self: *RenderRegistryData, texName: []const u8, texDef: TexDesc) !void {
         if (self.texPassIdMap.get(texName)) |texPassId| {
-            self.texDefinitions.update(texPassId, texDef);
+            self.texDefs.update(texPassId, texDef);
             self.updateCounter += 1;
         } else return error.TexDefinitionDoesNotExist;
     }
@@ -206,7 +212,7 @@ pub const RenderRegistrySys = struct {
     pub fn removeTextureDefinitionByString(self: *RenderRegistryData, name: []const u8) void {
         if (self.texPassIdMap.get(name)) |texPassId| {
             self.texPassIdMap.remove(name);
-            self.texDefinitions.remove(texPassId);
+            self.texDefs.remove(texPassId);
             self.texPool.freeKey(texPassId.val());
 
             self.updateCounter += 1;
@@ -220,7 +226,7 @@ pub const RenderRegistrySys = struct {
         }
         const bufPassId: BufPassId = .id(self.bufPool.tryReserveKey() orelse return error.noFreeBufPassId);
 
-        self.bufDefinitions.upsert(bufPassId, newBufDesc);
+        self.bufDefs.upsert(bufPassId, newBufDesc);
 
         const persistentNameSlot = &self.bufNames[bufPassId.val()];
         persistentNameSlot.* = try .string(newName);
@@ -232,7 +238,7 @@ pub const RenderRegistrySys = struct {
 
     pub fn changeBufferDefinition(self: *RenderRegistryData, bufName: []const u8, bufDef: BufDesc) !void {
         if (self.bufPassIdMap.get(bufName)) |bufPassId| {
-            self.bufDefinitions.update(bufPassId, bufDef);
+            self.bufDefs.update(bufPassId, bufDef);
             self.updateCounter += 1;
         } else return error.BufDefinitionDoesNotExist;
     }
@@ -240,7 +246,7 @@ pub const RenderRegistrySys = struct {
     pub fn removeBufferDefinition(self: *RenderRegistryData, name: []const u8) void {
         if (self.bufPassIdMap.get(name)) |bufPassId| {
             self.bufPassIdMap.remove(name);
-            self.bufDefinitions.remove(bufPassId);
+            self.bufDefs.remove(bufPassId);
             self.bufPool.freeKey(bufPassId.val());
 
             self.updateCounter += 1;
@@ -248,6 +254,27 @@ pub const RenderRegistrySys = struct {
     }
 
     pub fn setupDefinitions(self: *RenderRegistryData) !void {
+        // Shaders
+        try RenderRegistrySys.addShaderDefinition(self, "CompRayMarch", sc.compRayMarch);
+
+        try RenderRegistrySys.addShaderDefinition(self, "QuantComp", sc.quantComp);
+        try RenderRegistrySys.addShaderDefinition(self, "QuantGrid", sc.quantGrid);
+        try RenderRegistrySys.addShaderDefinition(self, "QuantPlane", sc.quantPlane);
+        try RenderRegistrySys.addShaderDefinition(self, "QuantFrag", sc.quantFrag);
+
+        try RenderRegistrySys.addShaderDefinition(self, "FrustumMesh", sc.frustumMesh);
+
+        try RenderRegistrySys.addShaderDefinition(self, "DepthViewComp", sc.depthViewComp);
+
+        try RenderRegistrySys.addShaderDefinition(self, "EditorGridMesh", sc.editorGridMesh);
+        try RenderRegistrySys.addShaderDefinition(self, "EditorGridFrag", sc.editorGridFrag);
+
+        try RenderRegistrySys.addShaderDefinition(self, "ImguiVert", sc.imguiVert);
+        try RenderRegistrySys.addShaderDefinition(self, "ImguiFrag", sc.imguiFrag);
+
+        try RenderRegistrySys.addShaderDefinition(self, "CompositeVert", sc.compositeVert);
+        try RenderRegistrySys.addShaderDefinition(self, "CompositeFrag", sc.compositeFrag);
+
         // Buffers
         try RenderRegistrySys.addBufferDefinition(self, "QuantIndirectSB", rc.INDIRECT_SB);
         try RenderRegistrySys.addBufferDefinition(self, "ReadbackSB", rc.READBACK_SB);

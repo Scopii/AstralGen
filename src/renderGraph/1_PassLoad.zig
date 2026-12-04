@@ -59,8 +59,7 @@ pub const PassLoadSys = struct {
                 switch (attribute) {
                     .vertexAttribute, .renderState => {},
 
-                    .shaderInf => |shaderInf| {
-                        const shaderId = try registry.getShaderId(shaderInf.spvFile);
+                    .shaderFill => |shaderId| {
                         try self.shaderIds.append(shaderId);
                     },
 

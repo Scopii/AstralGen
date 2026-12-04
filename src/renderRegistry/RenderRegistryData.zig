@@ -20,17 +20,17 @@ pub const RenderRegistryData = struct {
     shaderPool: KeyPool(u8, sc.SHADER_MAX) = .{},
     shaderIdMap: std.StringHashMap(ShaderId) = undefined,
     shaderNames: [sc.SHADER_MAX]String(30, "SHADER_NAME_EMPTY") = @splat(.{}),
-    shaderDefinitions: LinkedMap(ShaderDef, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
+    shaderDefs: LinkedMap(ShaderDef, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
 
     bufPool: KeyPool(u16, rc.BUF_MAX) = .{},
     bufPassIdMap: std.StringHashMap(BufPassId) = undefined,
     bufNames: [rc.BUF_MAX]String(30, "BUFFER_NAME_EMPTY") = @splat(.{}),
-    bufDefinitions: LinkedMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
+    bufDefs: LinkedMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
 
     texPool: KeyPool(u16, rc.TEX_MAX) = .{},
     texPassIdMap: std.StringHashMap(TexPassId) = undefined,
     texNames: [rc.TEX_MAX]String(30, "TEXTURE_NAME_EMPTY") = @splat(.{}),
-    texDefinitions: LinkedMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
+    texDefs: LinkedMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     passPool: KeyPool(u16, rc.PASS_MAX) = .{},
     passIdMap: std.StringHashMap(PassId) = undefined,
@@ -38,7 +38,7 @@ pub const RenderRegistryData = struct {
     passes: LinkedMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     pub fn getShaderName(self: *const RenderRegistryData, shaderId: ShaderId) ![]const u8 {
-        if (self.shaderDefinitions.isKeyUsed(shaderId) == false) return error.ShaderIdIsEmpty;
+        if (self.shaderDefs.isKeyUsed(shaderId) == false) return error.ShaderIdIsEmpty;
         return self.shaderNames[shaderId.val()].get();
     }
 
@@ -50,7 +50,7 @@ pub const RenderRegistryData = struct {
     }
 
     pub fn getShaderDefinition(self: *const RenderRegistryData, shaderId: ShaderId) !ShaderDef {
-        return if (self.shaderDefinitions.isKeyUsed(shaderId) == true) self.shaderDefinitions.getByKey(shaderId) else error.ShaderIdHasNoDefinition;
+        return if (self.shaderDefs.isKeyUsed(shaderId) == true) self.shaderDefs.getByKey(shaderId) else error.ShaderIdHasNoDefinition;
     }
 
     pub fn getPassName(self: *const RenderRegistryData, passId: PassId) ![]const u8 {
@@ -89,20 +89,20 @@ pub const RenderRegistryData = struct {
     }
 
     pub fn getBufferName(self: *const RenderRegistryData, bufPassId: BufPassId) ![]const u8 {
-        if (self.bufDefinitions.isKeyUsed(bufPassId) == false) return error.BufPassIdIsEmpty;
+        if (self.bufDefs.isKeyUsed(bufPassId) == false) return error.BufPassIdIsEmpty;
         return self.bufNames[bufPassId.val()].get();
     }
 
     pub fn getTextureName(self: *const RenderRegistryData, texPassId: TexPassId) ![]const u8 {
-        if (self.texDefinitions.isKeyUsed(texPassId) == false) return error.TexPassIdIsEmpty;
+        if (self.texDefs.isKeyUsed(texPassId) == false) return error.TexPassIdIsEmpty;
         return self.texNames[texPassId.val()].get();
     }
 
     pub fn getBufferDefinition(self: *const RenderRegistryData, bufPassId: BufPassId) !BufDesc {
-        return if (self.bufDefinitions.isKeyUsed(bufPassId) == true) self.bufDefinitions.getByKey(bufPassId) else error.BufPassIdHasNoDefinition;
+        return if (self.bufDefs.isKeyUsed(bufPassId) == true) self.bufDefs.getByKey(bufPassId) else error.BufPassIdHasNoDefinition;
     }
 
     pub fn getTextureDefinition(self: *const RenderRegistryData, texPassId: TexPassId) !TexDesc {
-        return if (self.texDefinitions.isKeyUsed(texPassId) == true) self.texDefinitions.getByKey(texPassId) else error.TexPassIdHasNoDefinition;
+        return if (self.texDefs.isKeyUsed(texPassId) == true) self.texDefs.getByKey(texPassId) else error.TexPassIdHasNoDefinition;
     }
 };

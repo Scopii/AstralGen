@@ -14,6 +14,7 @@ const VertexAttribute = @import("VertexAttribute.zig").VertexAttribute;
 const BufPassId = @import("../../../.configs/idConfig.zig").BufPassId;
 const TexPassId = @import("../../../.configs/idConfig.zig").TexPassId;
 const ShaderDef = @import("../../../shader/ShaderDef.zig").ShaderDef;
+const ShaderId = @import("../../../.configs/idConfig.zig").ShaderId;
 const IndexBufferSlot = @import("IndexBufferUse.zig").IndexBufSlot;
 const IndexBufferFill = @import("IndexBufferUse.zig").IndexBufFill;
 const RenderState = @import("../pass/RenderState.zig").RenderState;
@@ -110,7 +111,7 @@ const AttributeCounts = struct {
 };
 
 pub const PassProperty = union(enum) {
-    shaderInf: ShaderDef,
+    shaderFill: ShaderId,
     bufSlot: BufferFill,
     texSlot: TextureFill,
 
@@ -129,7 +130,7 @@ pub const PassProperty = union(enum) {
 };
 
 pub const PassAttribute = union(enum) {
-    shaderInf: ShaderDef,
+    shaderSlot: []const u8,
     bufSlot: BufferSlot,
     texSlot: TextureSlot,
 
@@ -146,8 +147,8 @@ pub const PassAttribute = union(enum) {
     bufLink: BufferStringLink,
     passLink: PassLink,
 
-    pub fn shader(shaderInf: ShaderDef) PassAttribute {
-        return .{ .shaderInf = shaderInf };
+    pub fn shader(shaderSlot: []const u8) PassAttribute {
+        return .{ .shaderSlot = shaderSlot };
     }
 
     pub fn buf(bufLink: BufferStringLink, stage: vhE.PipeStage, bufUseKind: BufUseKind, shaderSlot: ?u8) PassAttribute {
@@ -258,18 +259,18 @@ pub const PassDefinition = struct {
 
         for (self.passAttributes.constSlice()) |attribute| {
             switch (attribute) {
-                .texLink, .bufLink, .passLink => {},
+                .texLink, .bufLink, .passLink, .shaderSlot => {},
 
-                .shaderInf => |shaderInf| {
-                    switch (shaderInf.typ) {
-                        .comp => counts.comps += 1,
-                        .vert => counts.verts += 1,
-                        .task => counts.tasks += 1,
-                        .meshWithTask => counts.meshForTasks += 1,
-                        .meshNoTask => counts.meshOnly += 1,
-                        .frag => counts.frags += 1,
-                    }
-                },
+                // .shader => |shaderInf| {
+                //     switch (shaderInf.typ) {
+                //         .comp => counts.comps += 1,
+                //         .vert => counts.verts += 1,
+                //         .task => counts.tasks += 1,
+                //         .meshWithTask => counts.meshForTasks += 1,
+                //         .meshNoTask => counts.meshOnly += 1,
+                //         .frag => counts.frags += 1,
+                //     }
+                // },
 
                 .bufSlot => counts.bufAndTex += 1,
                 .texSlot => counts.bufAndTex += 1,
@@ -289,61 +290,61 @@ pub const PassDefinition = struct {
 
         if (counts.bufAndTex >= 14) return error.PassDefTooManyResources;
 
-        switch (self.execution) {
-            .compute => try isComputeValid(counts),
-            .computeIndirect => try isComputeValid(counts),
-            .taskOrMesh => try isTaskOrMeshValid(counts),
-            .taskOrMeshIndirect => try isTaskOrMeshValid(counts),
-            .vertex, .vertexIndexed => try isGraphicsValid(counts),
-        }
+        // switch (self.execution) {
+        //     .compute => try isComputeValid(counts),
+        //     .computeIndirect => try isComputeValid(counts),
+        //     .taskOrMesh => try isTaskOrMeshValid(counts),
+        //     .taskOrMeshIndirect => try isTaskOrMeshValid(counts),
+        //     .vertex, .vertexIndexed => try isGraphicsValid(counts),
+        // }
     }
 
-    pub fn isComputeValid(counts: AttributeCounts) !void {
-        if (counts.comps != 1) return error.ComputePassNeedsCompShader;
-        if (counts.verts != 0) return error.ComputePassHasVertShader;
-        if (counts.frags != 0) return error.ComputePassHasFragShader;
-        if (counts.tasks != 0) return error.ComputePassHasTaskShader;
-        if (counts.meshForTasks != 0) return error.ComputePassHasMeshWithTaskShader;
-        if (counts.meshOnly != 0) return error.ComputePassHasMeshNoTaskShader;
+    // pub fn isComputeValid(counts: AttributeCounts) !void {
+    //     if (counts.comps != 1) return error.ComputePassNeedsCompShader;
+    //     if (counts.verts != 0) return error.ComputePassHasVertShader;
+    //     if (counts.frags != 0) return error.ComputePassHasFragShader;
+    //     if (counts.tasks != 0) return error.ComputePassHasTaskShader;
+    //     if (counts.meshForTasks != 0) return error.ComputePassHasMeshWithTaskShader;
+    //     if (counts.meshOnly != 0) return error.ComputePassHasMeshNoTaskShader;
 
-        if (counts.colorAtts != 0) return error.ComputePassHasColorAtts;
-        if (counts.depthStencilAtts != 0) return error.ComputePassHasDepthStencilAtts;
+    //     if (counts.colorAtts != 0) return error.ComputePassHasColorAtts;
+    //     if (counts.depthStencilAtts != 0) return error.ComputePassHasDepthStencilAtts;
 
-        if (counts.vertBufs != 0) return error.ComputePassHasVertexBufs;
-        if (counts.indexBufs != 0) return error.ComputePassHasIndexBufs;
-        if (counts.vertAttributes != 0) return error.ComputePassHasVertAttributes;
-    }
+    //     if (counts.vertBufs != 0) return error.ComputePassHasVertexBufs;
+    //     if (counts.indexBufs != 0) return error.ComputePassHasIndexBufs;
+    //     if (counts.vertAttributes != 0) return error.ComputePassHasVertAttributes;
+    // }
 
-    pub fn isTaskOrMeshValid(counts: AttributeCounts) !void {
-        if (counts.comps != 0) return error.MeshOrTaskPassHasCompShader;
-        if (counts.verts != 0) return error.MeshOrTaskPassHasVertShader;
-        if (counts.frags != 1) return error.MeshOrTaskPassNeedsFragShader;
+    // pub fn isTaskOrMeshValid(counts: AttributeCounts) !void {
+    //     if (counts.comps != 0) return error.MeshOrTaskPassHasCompShader;
+    //     if (counts.verts != 0) return error.MeshOrTaskPassHasVertShader;
+    //     if (counts.frags != 1) return error.MeshOrTaskPassNeedsFragShader;
 
-        const isValidMesh = (counts.tasks == 0 and counts.meshForTasks == 0 and counts.meshOnly == 1);
-        const isValidTaskMesh = (counts.tasks == 1 and counts.meshForTasks == 1 and counts.meshOnly == 0);
-        if (isValidMesh or isValidTaskMesh) {} else return error.MeshOrTaskPassNeedsInvalidShaders;
+    //     const isValidMesh = (counts.tasks == 0 and counts.meshForTasks == 0 and counts.meshOnly == 1);
+    //     const isValidTaskMesh = (counts.tasks == 1 and counts.meshForTasks == 1 and counts.meshOnly == 0);
+    //     if (isValidMesh or isValidTaskMesh) {} else return error.MeshOrTaskPassNeedsInvalidShaders;
 
-        if (counts.colorAtts > 8) return error.MeshOrTaskPassHasTooManyColorAtts;
-        if (counts.depthStencilAtts > 1) return error.MeshOrTaskPassHasTooManyDepthStencilAtts;
+    //     if (counts.colorAtts > 8) return error.MeshOrTaskPassHasTooManyColorAtts;
+    //     if (counts.depthStencilAtts > 1) return error.MeshOrTaskPassHasTooManyDepthStencilAtts;
 
-        if (counts.vertBufs != 0) return error.MeshOrTaskPassHasVertexBufs;
-        if (counts.indexBufs != 0) return error.MeshOrTaskPassHasIndexBufs;
-        if (counts.vertAttributes != 0) return error.MeshOrTaskPassHasVertAttributes;
-    }
+    //     if (counts.vertBufs != 0) return error.MeshOrTaskPassHasVertexBufs;
+    //     if (counts.indexBufs != 0) return error.MeshOrTaskPassHasIndexBufs;
+    //     if (counts.vertAttributes != 0) return error.MeshOrTaskPassHasVertAttributes;
+    // }
 
-    pub fn isGraphicsValid(counts: AttributeCounts) !void {
-        if (counts.comps != 0) return error.GraphicsPassHasCompShader;
-        if (counts.verts != 1) return error.GraphicsPassNeedsVertShader;
-        if (counts.frags != 1) return error.GraphicsPassNeedsFragShader;
-        if (counts.tasks != 0) return error.GraphicsPassHasTaskShader;
-        if (counts.meshForTasks != 0) return error.GraphicsPassHasMeshWithTaskShader;
-        if (counts.meshOnly != 0) return error.GraphicsPassHasMeshNoTaskShader;
+    // pub fn isGraphicsValid(counts: AttributeCounts) !void {
+    //     if (counts.comps != 0) return error.GraphicsPassHasCompShader;
+    //     if (counts.verts != 1) return error.GraphicsPassNeedsVertShader;
+    //     if (counts.frags != 1) return error.GraphicsPassNeedsFragShader;
+    //     if (counts.tasks != 0) return error.GraphicsPassHasTaskShader;
+    //     if (counts.meshForTasks != 0) return error.GraphicsPassHasMeshWithTaskShader;
+    //     if (counts.meshOnly != 0) return error.GraphicsPassHasMeshNoTaskShader;
 
-        if (counts.colorAtts > 8) return error.GraphicsPassHasTooManyColorAtts;
-        if (counts.depthStencilAtts > 1) return error.GraphicsPassHasTooManyDepthStencilAtts;
+    //     if (counts.colorAtts > 8) return error.GraphicsPassHasTooManyColorAtts;
+    //     if (counts.depthStencilAtts > 1) return error.GraphicsPassHasTooManyDepthStencilAtts;
 
-        if (counts.vertBufs > 4) return error.GraphicsPassTooManyVertexBufs;
-        if (counts.indexBufs > 1) return error.GraphicsPassHasTooManyIndexBufs;
-        if (counts.vertAttributes > 16) return error.GraphicsPassHasTooManyVertAttributes;
-    }
+    //     if (counts.vertBufs > 4) return error.GraphicsPassTooManyVertexBufs;
+    //     if (counts.indexBufs > 1) return error.GraphicsPassHasTooManyIndexBufs;
+    //     if (counts.vertAttributes > 16) return error.GraphicsPassHasTooManyVertAttributes;
+    // }
 };

@@ -32,7 +32,7 @@ pub const depthViewPass = p.PassDefinition.init(.{
     .renderScaling = 2.0,
     .execution = .execCompute(.{ .groupX = 8, .groupY = 8, .groupZ = 1, .outputTexDispatch = true }),
     .attributes = &.{
-        p.PassAttrib.shader(sc.depthViewComp),
+        p.PassAttrib.shader("DepthViewComp"),
         //
         p.PassAttrib.buf(.{ .in = "MainCamUB", .from = null }, .Compute, .UniformRead, 3),
         p.PassAttrib.tex(.{ .in = "DepthViewTex", .from = null }, .Compute, .StorageWrite, 0),
