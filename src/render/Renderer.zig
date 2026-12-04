@@ -132,7 +132,7 @@ pub const Renderer = struct {
             return;
         }
 
-        if (self.shaderMan.isShaderIdUsed(shaderId.val()) == true) {
+        if (self.shaderMan.isShaderIdUsed(shaderId) == true) {
             _ = vk.vkDeviceWaitIdle(self.context.gpi);
         }
         try self.shaderMan.createShaders(shaderId, shaderDef, data, &self.resMan);

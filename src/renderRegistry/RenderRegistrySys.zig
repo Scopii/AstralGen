@@ -66,12 +66,19 @@ pub const RenderRegistrySys = struct {
         self.updateCounter += 1;
     }
 
+    pub fn changeShaderDefinition(self: *RenderRegistryData, shaderName: []const u8, shaderDef: ShaderDef) !void {
+        if (self.shaderIdMap.get(shaderName)) |shaderId| {
+            self.shaderDefinitions.update(shaderId, shaderDef);
+            self.updateCounter += 1;
+        } else return error.ShaderDefinitionDoesNotExist;
+    }
+
     pub fn removeShaderDefinition(self: *RenderRegistryData, shaderName: []const u8) void {
         if (self.shaderIdMap.get(shaderName)) |shaderId| {
             self.shaderIdMap.remove(shaderName);
             self.shaderDefinitions.remove(shaderId);
             self.shaderPool.freeKey(shaderId.val());
-            
+
             self.updateCounter += 1;
         }
     }
@@ -155,6 +162,13 @@ pub const RenderRegistrySys = struct {
         self.updateCounter += 1;
     }
 
+    pub fn changePassDefinition(self: *RenderRegistryData, passName: []const u8, passDef: PassDefinition) !void {
+        if (self.passIdMap.get(passName)) |passId| {
+            self.passes.update(passId, passDef);
+            self.updateCounter += 1;
+        } else return error.PassDefinitionDoesNotExist;
+    }
+
     pub fn removePassDefinition(self: *RenderRegistryData, name: []const u8) void {
         if (self.passIdMap.get(name)) |passId| {
             self.passIdMap.remove(name);
@@ -182,6 +196,13 @@ pub const RenderRegistrySys = struct {
         self.updateCounter += 1;
     }
 
+    pub fn changeTextureDefinition(self: *RenderRegistryData, texName: []const u8, texDef: TexDesc) !void {
+        if (self.texPassIdMap.get(texName)) |texPassId| {
+            self.texDefinitions.update(texPassId, texDef);
+            self.updateCounter += 1;
+        } else return error.TexDefinitionDoesNotExist;
+    }
+
     pub fn removeTextureDefinitionByString(self: *RenderRegistryData, name: []const u8) void {
         if (self.texPassIdMap.get(name)) |texPassId| {
             self.texPassIdMap.remove(name);
@@ -207,6 +228,13 @@ pub const RenderRegistrySys = struct {
         self.bufPassIdMap.putAssumeCapacity(persistentNameSlot.get(), bufPassId);
 
         self.updateCounter += 1;
+    }
+
+    pub fn changeBufferDefinition(self: *RenderRegistryData, bufName: []const u8, bufDef: BufDesc) !void {
+        if (self.bufPassIdMap.get(bufName)) |bufPassId| {
+            self.bufDefinitions.update(bufPassId, bufDef);
+            self.updateCounter += 1;
+        } else return error.BufDefinitionDoesNotExist;
     }
 
     pub fn removeBufferDefinition(self: *RenderRegistryData, name: []const u8) void {
