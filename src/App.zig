@@ -257,6 +257,10 @@ pub const App = struct {
                 if (rc.CPU_PROFILING) std.debug.print("Cpu pre-Renderer Delta {d:.3} ms, ({d:.1} Real FPS)\n", .{ dt * 0.000001, 1.0 / (dt * 0.000000001) });
 
                 // const start = std.time.microTimestamp();
+                RenderRegistrySys.updatePasses(&self.data.renderRegistry);
+                // std.debug.print("RenderRegistrySys Update: {d:.3} ms\n", .{@as(f64, @floatFromInt(std.time.microTimestamp() - start)) / 1_000.0});
+
+                // const start = std.time.microTimestamp();
                 try RenderGraphSys.build(&self.data.renderGraph, &self.data.renderRegistry, &self.data.viewport, &self.data.window, &self.data.input);
                 // std.debug.print("Frame Graph Build: {d:.3} ms\n", .{@as(f64, @floatFromInt(std.time.microTimestamp() - start)) / 1_000.0});
 

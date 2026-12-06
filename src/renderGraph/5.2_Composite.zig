@@ -48,7 +48,7 @@ pub const CompositeSys = struct {
                 for (viewport.outputTuples.constSlice()) |outputTuple| {
                     const outTexPassId = try registry.getTexturePassId(outputTuple.texName.get());
                     const outPassId = try registry.getPassId(outputTuple.passName.get());
-                    const passDef = try registry.getPassById(outPassId);
+                    const passDef = registry.getPassById(outPassId) orelse continue;
 
                     if (self.passExtents.isKeyUsed(outPassId) == false) self.passExtents.insert(outPassId, .{ .width = 0, .height = 0 });
                     const passExtent = self.passExtents.getPtrByKey(outPassId);

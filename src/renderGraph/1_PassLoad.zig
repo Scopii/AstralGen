@@ -45,8 +45,9 @@ pub const PassLoadSys = struct {
         self.dependencyRanges.clear();
         self.dependencies.clear();
 
-        for (registry.passes.getConstItems(), 0..) |passDef, i| {
+        for (registry.passes.getConstItems(), 0..) |pass, i| {
             const passId = registry.passes.getKeyByIndex(@intCast(i));
+
             const shaderStart = self.shaderIds.len;
             const texStart = self.texRefs.len;
             const bufStart = self.bufRefs.len;
@@ -55,7 +56,7 @@ pub const PassLoadSys = struct {
             self.bufDedupMap.clear();
             self.texDedupMap.clear();
 
-            for (passDef.passProperties.constSlice()) |attribute| {
+            for (pass.passProperties.constSlice()) |attribute| {
                 switch (attribute) {
                     .vertexAttribute, .renderState => {},
 

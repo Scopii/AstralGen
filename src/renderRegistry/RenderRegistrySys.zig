@@ -43,6 +43,8 @@ pub const RenderRegistrySys = struct {
 
         std.debug.print("PASS DEF SIZE {}\n", .{@sizeOf(PassDefinition)});
         std.debug.print("PASS  SIZE {}\n", .{@sizeOf(Pass)});
+
+        std.debug.print("RENDER REGISTRY {}\n", .{@sizeOf(RenderRegistryData)});
     }
 
     pub fn deinit(self: *RenderRegistryData) void {
@@ -89,7 +91,7 @@ pub const RenderRegistrySys = struct {
         if (self.shaderIdMap.get(oldName)) |shaderId| {
             if (self.shaderIdMap.contains(newName) == true) return error.ShaderDefCantRenameBecauseNewNameIsUsed;
 
-            self.shaderIdMap.remove(newName);
+            self.shaderIdMap.remove(oldName);
 
             const persistentName = &self.shaderNames[shaderId.val()];
             persistentName.* = try .string(newName);
@@ -129,29 +131,42 @@ pub const RenderRegistrySys = struct {
 
         const passId: PassId = try obtainPassId(self, passName);
 
-        if (self.passes.isKeyUsed(passId) == true) {
+        if (self.passDefs.isKeyUsed(passId) == true) {
             std.debug.print("ERROR: Pass Definition ({s}) already Exists\n", .{passName});
             return error.PassNameAlreadyExists;
         }
-        const pass = try resolvePassDefinition(self, passDef);
-        self.passes.upsert(passId, pass);
+        self.passDefs.upsert(passId, passDef);
 
         self.updateCounter += 1;
+    }
+
+    pub fn updatePasses(self: *RenderRegistryData) void {
+        if (self.lastPassUpdate == self.updateCounter) return;
+
+        self.passes.clear();
+
+        for (self.passDefs.getConstItems(), 0..) |passDef, index| {
+            const passId = self.passDefs.getKeyByIndex(@intCast(index));
+
+            const pass = resolvePassDefinition(self, passDef) catch continue;
+            self.passes.insert(passId, pass);
+        }
+        self.lastPassUpdate = self.updateCounter;
     }
 
     fn resolvePassDefinition(self: *RenderRegistryData, passDef: PassDefinition) !Pass {
         var pass: Pass = .{
             .name = passDef.name,
             .renderScaling = passDef.renderScaling,
-            .outputTex = if (passDef.outputTex) |outputTex| try obtainTexPassId(self, outputTex) else null,
+            .outputTex = if (passDef.outputTex) |outputTex| try self.getTexturePassId(outputTex) else null,
             .execution = switch (passDef.execution) {
                 .compute => |comp| PassExecutionFill{ .compute = comp },
                 .computeIndirect => |compIndirect| PassExecutionFill{
-                    .computeIndirect = .{ .indirectBuf = try obtainBufPassId(self, compIndirect.indirectBuf), .indirectBufOffset = compIndirect.indirectBufOffset },
+                    .computeIndirect = .{ .indirectBuf = try self.getBufferPassId(compIndirect.indirectBuf), .indirectBufOffset = compIndirect.indirectBufOffset },
                 },
                 .taskOrMesh => |taskOrMesh| PassExecutionFill{ .taskOrMesh = taskOrMesh },
                 .taskOrMeshIndirect => |taskOrMeshExec| PassExecutionFill{
-                    .taskOrMeshIndirect = .{ .indirectBufId = try obtainBufPassId(self, taskOrMeshExec.indirectBuf), .bufOffset = taskOrMeshExec.bufOffset },
+                    .taskOrMeshIndirect = .{ .indirectBufId = try self.getBufferPassId(taskOrMeshExec.indirectBuf), .bufOffset = taskOrMeshExec.bufOffset },
                 },
                 .vertex => |vertex| PassExecutionFill{ .vertex = vertex },
                 .vertexIndexed => |vertexIndexed| PassExecutionFill{ .vertexIndexed = vertexIndexed },
@@ -160,40 +175,40 @@ pub const RenderRegistrySys = struct {
 
         for (passDef.passAttributes.constSlice()) |passAttrib| {
             const newProperty: PassProperty = switch (passAttrib) {
-                .shaderSlot => |shaderSlot| .{ .shaderFill = try obtainShaderId(self, shaderSlot) },
+                .shaderSlot => |shaderSlot| .{ .shaderFill = try self.getShaderId(shaderSlot) },
 
                 .vertexAttribute => |vertexAttribute| .{ .vertexAttribute = vertexAttribute },
 
                 .renderState => |renderState| .{ .renderState = renderState },
 
-                .passLink => |passLink| .{ .passLink = try obtainPassId(self, passLink.predecessor) },
+                .passLink => |passLink| .{ .passLink = try self.getPassId(passLink.predecessor) },
 
-                .bufLink => |bufLink| .{ .bufLink = .{ .in = try obtainBufPassId(self, bufLink.in), .from = if (bufLink.from) |from| try obtainPassId(self, from) else null } },
+                .bufLink => |bufLink| .{ .bufLink = .{ .in = try self.getBufferPassId(bufLink.in), .from = if (bufLink.from) |from| try self.getPassId(from) else null } },
 
-                .texLink => |texLink| .{ .texLink = .{ .in = try obtainTexPassId(self, texLink.in), .from = if (texLink.from) |from| try obtainPassId(self, from) else null } },
+                .texLink => |texLink| .{ .texLink = .{ .in = try self.getTexturePassId(texLink.in), .from = if (texLink.from) |from| try self.getPassId(from) else null } },
 
                 .indexBuffer => |indexBuf| .{
-                    .indexBuffer = indexBuf.swapBuf(BufferLink{ .in = try obtainBufPassId(self, indexBuf.buf.in), .from = if (indexBuf.buf.from) |from| try obtainPassId(self, from) else null }),
+                    .indexBuffer = indexBuf.swapBuf(BufferLink{ .in = try self.getBufferPassId(indexBuf.buf.in), .from = if (indexBuf.buf.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .vertexBuffer => |vertBuf| .{
-                    .vertexBuffer = vertBuf.swapBuf(BufferLink{ .in = try obtainBufPassId(self, vertBuf.buf.in), .from = if (vertBuf.buf.from) |from| try obtainPassId(self, from) else null }),
+                    .vertexBuffer = vertBuf.swapBuf(BufferLink{ .in = try self.getBufferPassId(vertBuf.buf.in), .from = if (vertBuf.buf.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .bufSlot => |bufSlot| .{
-                    .bufSlot = bufSlot.swapBuf(BufferLink{ .in = try obtainBufPassId(self, bufSlot.buf.in), .from = if (bufSlot.buf.from) |from| try obtainPassId(self, from) else null }),
+                    .bufSlot = bufSlot.swapBuf(BufferLink{ .in = try self.getBufferPassId(bufSlot.buf.in), .from = if (bufSlot.buf.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .texSlot => |texSlot| .{
-                    .texSlot = texSlot.swapTex(TextureLink{ .in = try obtainTexPassId(self, texSlot.tex.in), .from = if (texSlot.tex.from) |from| try obtainPassId(self, from) else null }),
+                    .texSlot = texSlot.swapTex(TextureLink{ .in = try self.getTexturePassId(texSlot.tex.in), .from = if (texSlot.tex.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .colorAtt => |att| .{
-                    .colorAtt = att.swapTex(TextureLink{ .in = try obtainTexPassId(self, att.tex.in), .from = if (att.tex.from) |from| try obtainPassId(self, from) else null }),
+                    .colorAtt = att.swapTex(TextureLink{ .in = try self.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try self.getPassId(from) else null }),
                 },
 
                 .depthStencilAtt => |att| .{
-                    .depthStencilAtt = att.swapTex(TextureLink{ .in = try obtainTexPassId(self, att.tex.in), .from = if (att.tex.from) |from| try obtainPassId(self, from) else null }),
+                    .depthStencilAtt = att.swapTex(TextureLink{ .in = try self.getTexturePassId(att.tex.in), .from = if (att.tex.from) |from| try self.getPassId(from) else null }),
                 },
             };
 
@@ -205,7 +220,7 @@ pub const RenderRegistrySys = struct {
 
     pub fn changePassDefinition(self: *RenderRegistryData, passName: []const u8, passDef: PassDefinition) !void {
         if (self.passIdMap.get(passName)) |passId| {
-            self.passes.upsert(passId, try resolvePassDefinition(self, passDef));
+            self.passDefs.upsert(passId, passDef);
             self.updateCounter += 1;
         } else return error.PassDefinitionDoesNotExist;
     }
@@ -214,7 +229,7 @@ pub const RenderRegistrySys = struct {
         if (self.passIdMap.get(oldName)) |passId| {
             if (self.passIdMap.contains(newName) == true) return error.PassDefCantRenameBecauseNewNameIsUsed;
 
-            self.passIdMap.remove(newName);
+            self.passIdMap.remove(oldName);
 
             const persistentName = &self.passNames[passId.val()];
             persistentName.* = try .string(newName);
@@ -227,7 +242,7 @@ pub const RenderRegistrySys = struct {
     pub fn removePassDefinition(self: *RenderRegistryData, name: []const u8) void {
         if (self.passIdMap.get(name)) |passId| {
             self.passIdMap.remove(name);
-            if (self.passes.isKeyUsed(passId) == true) self.passes.remove(passId);
+            if (self.passDefs.isKeyUsed(passId) == true) self.passDefs.remove(passId);
             self.passPool.freeKey(passId.val());
 
             self.updateCounter += 1;
@@ -271,7 +286,7 @@ pub const RenderRegistrySys = struct {
         if (self.texPassIdMap.get(oldName)) |texPassId| {
             if (self.texPassIdMap.contains(newName) == true) return error.TexDefCantRenameBecauseNewNameIsUsed;
 
-            self.texPassIdMap.remove(newName);
+            self.texPassIdMap.remove(oldName);
 
             const persistentName = &self.texNames[texPassId.val()];
             persistentName.* = try .string(newName);
@@ -328,9 +343,9 @@ pub const RenderRegistrySys = struct {
         if (self.bufPassIdMap.get(oldName)) |bufPassId| {
             if (self.bufPassIdMap.contains(newName) == true) return error.BufDefCantRenameBecauseNewNameIsUsed;
 
-            self.bufPassIdMap.remove(newName);
+            self.bufPassIdMap.remove(oldName);
 
-            const persistentName = &self.bufferNames[bufPassId.val()];
+            const persistentName = &self.bufNames[bufPassId.val()];
             persistentName.* = try .string(newName);
             self.bufPassIdMap.putAssumeCapacity(persistentName.get(), bufPassId);
 

@@ -43,8 +43,8 @@ pub const DESCRIPTOR_DEBUG = true;
 pub const COMPOSITE_DEBUG = false;
 
 // Frame Graph and Pass System
-pub const PASS_MAX = 64;
-pub const MAX_PASS_ATTRIBUTES = 80;
+pub const PASS_MAX = 32;
+pub const MAX_PASS_ATTRIBUTES = 40;
 pub const PASS_EXTRACTION_DEBUG = false;
 
 pub const FRAME_GRAPH_PASS_DEPENDENCY_MAX = 10; // 10 is a reasonable guess!

@@ -317,7 +317,7 @@ pub const RenderCompilerSys = struct {
         deltaTime: f32,
     ) !void {
         const passName = try registry.getPassName(passId);
-        const pass = try registry.getPassById(passId);
+        const pass = registry.getPassById(passId) orelse return error.FillPassHardwareIdInvalid;
         const mainOutputTexId = if (pass.outputTex) |outputId| assigner.texAssigns.getByKey(outputId) else null;
 
         const timerId = try startTimer(self, passName, .Pass);

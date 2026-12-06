@@ -1,3 +1,4 @@
+const PassDefinition = @import("../render/types/pass/PassDefinition.zig").PassDefinition;
 const Pass = @import("../render/types/pass/PassDefinition.zig").Pass;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
@@ -16,6 +17,7 @@ const ShaderId = ic.ShaderId;
 
 pub const RenderRegistryData = struct {
     updateCounter: u64 = 0,
+    lastPassUpdate: u64 = 0,
 
     shaderPool: KeyPool(u8, sc.SHADER_MAX) = .{},
     shaderIdMap: std.StringHashMap(ShaderId) = undefined,
@@ -36,6 +38,7 @@ pub const RenderRegistryData = struct {
     passIdMap: std.StringHashMap(PassId) = undefined,
     passNames: [rc.PASS_MAX]String(30, "PASS_NAME_EMPTY") = @splat(.{}),
     passes: LinkedMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
+    passDefs: LinkedMap(PassDefinition, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
 
     pub fn getShaderName(self: *const RenderRegistryData, shaderId: ShaderId) ![]const u8 {
         if (self.shaderDefs.isKeyUsed(shaderId) == false) return error.ShaderIdIsEmpty;
@@ -65,13 +68,13 @@ pub const RenderRegistryData = struct {
         };
     }
 
-    pub fn getPass(self: *const RenderRegistryData, passName: []const u8) !*const Pass {
+    pub fn getPass(self: *const RenderRegistryData, passName: []const u8) !?*const Pass {
         const passId = self.passIdMap.get(passName) orelse return error.PassStringHasNoPassId;
-        if (self.passes.isKeyUsed(passId) == true) return self.passes.getConstPtrByKey(passId) else return error.PassIdHasNoDefinition;
+        if (self.passes.isKeyUsed(passId) == true) return self.passes.getConstPtrByKey(passId) else return null;
     }
 
-    pub fn getPassById(self: *const RenderRegistryData, passId: PassId) !*const Pass {
-        if (self.passes.isKeyUsed(passId) == true) return self.passes.getConstPtrByKey(passId) else return error.PassIdHasNoDefinition;
+    pub fn getPassById(self: *const RenderRegistryData, passId: PassId) ?*const Pass {
+        if (self.passes.isKeyUsed(passId) == true) return self.passes.getConstPtrByKey(passId) else return null;
     }
 
     pub fn getBufferPassId(self: *const RenderRegistryData, name: []const u8) !BufPassId {
