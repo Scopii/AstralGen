@@ -238,7 +238,7 @@ pub const Pass = struct {
 pub const PassDefinition = struct {
     name: String(30, "PASS_NAME_MISSING") = .{},
     renderScaling: f32 = 1.0,
-    outputTex: ?[]const u8,
+    outputTex: ?[]const u8, // Should be String!
     execution: PassExecutionSlot,
     passAttributes: FixedList(PassAttribute, rc.MAX_PASS_ATTRIBUTES) = .{},
 

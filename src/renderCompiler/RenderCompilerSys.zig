@@ -510,8 +510,8 @@ pub const RenderCompilerSys = struct {
     }
 
     fn transitionSync(state: *BarrierState, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, layoutChanged: bool) ?BarrierMask {
-        const dstStage: u64 = @intFromEnum(newStage);
-        const dstAccess: u64 = @intFromEnum(newAccess);
+        const dstStage: u64 = newStage.toVkFlag();
+        const dstAccess: u64 = newAccess.toVkFlag();
         const isRead = newAccess.isReadOnly();
 
         // 1. Pure Read (no layout change) -> can share with other readers
@@ -580,6 +580,7 @@ pub const RenderCompilerSys = struct {
             try self.renderNodes.append(.{ .bufBarrier = .{ .bufId = bufId, .mask = mask } });
         }
     }
+
     fn texBarrier(self: *RenderCompilerData, texId: TexId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, newLayout: vhE.ImageLayout, ignoreOld: bool) !void {
         const state = self.texStates.getPtrByKey(texId);
         const oldLayout: vhE.ImageLayout = if (ignoreOld and state.layout != newLayout) .Undefined else state.layout;
@@ -596,9 +597,10 @@ pub const RenderCompilerSys = struct {
             try self.renderNodes.append(.{ .texBarrier = .{ .texId = texId, .mask = mask, .oldLayout = oldLayout, .newLayout = newLayout } });
         }
     }
+
     fn swapchainBarrier(self: *RenderCompilerData, windowId: WindowId, newStage: vhE.PipeStage, newAccess: vhE.PipeAccess, newLayout: vhE.ImageLayout) !bool {
         const firstUse = !self.swapchainStates.isKeyUsed(windowId);
-        if (firstUse) self.swapchainStates.insert(windowId, .{ .sync = .{ .writeStage = @intFromEnum(vhE.PipeStage.ColorAtt) } });
+        if (firstUse) self.swapchainStates.insert(windowId, .{ .sync = .{ .writeStage = vhE.PipeStage.toVkFlag(.ColorAtt) } });
 
         const state = self.swapchainStates.getPtrByKey(windowId);
         const oldLayout = state.layout;

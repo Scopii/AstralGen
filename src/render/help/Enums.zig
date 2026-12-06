@@ -124,92 +124,185 @@ pub const BufferType = enum {
     Indirect,
 };
 
-pub const ImageLayout = enum(vk.VkImageLayout) {
-    Undefined = vk.VK_IMAGE_LAYOUT_UNDEFINED,
-    General = vk.VK_IMAGE_LAYOUT_GENERAL, // for Storage Images / Compute Writes
-    Attachment = vk.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL, // Replaces All Attachments (Outputs)
-    ReadOnly = vk.VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL, // // Any read-only access: sampled, depth read-only, input attachments
-    TransferSrc = vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-    TransferDst = vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-    PresentSrc = vk.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+pub const ImageLayout = enum {
+    Undefined,
+    General,
+    Attachment,
+    ReadOnly,
+    TransferSrc,
+    TransferDst,
+    PresentSrc,
     //more exist
+
+    pub fn toVkFlag(self: ImageLayout) vk.VkImageLayout {
+        return switch (self) {
+            .Undefined => vk.VK_IMAGE_LAYOUT_UNDEFINED,
+            .General => vk.VK_IMAGE_LAYOUT_GENERAL, // for Storage Images / Compute Writes
+            .Attachment => vk.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL, // Replaces All Attachments (Outputs)
+            .ReadOnly => vk.VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL, // // Any read-only access: sampled, depth read-only, input attachments
+            .TransferSrc => vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .TransferDst => vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .PresentSrc => vk.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+        };
+    }
 };
 
-pub const PipeStage = enum(vk.VkPipelineStageFlagBits2) {
-    None = vk.VK_PIPELINE_STAGE_2_NONE,
+pub const PipeStage = enum {
+    None,
 
     // Graphics pipeline (logical execution order)
-    DrawIndirect = vk.VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,
-    IndexInput = vk.VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT,
-    VertexAttributeInput = vk.VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
-    VertexInput = vk.VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT, // IndexInput | VertexAttributeInput
-    Vertex = vk.VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT,
-    Task = vk.VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT,
-    Mesh = vk.VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT,
-    PreRasterizationShaders = vk.VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT, // Vertex | Task | Mesh
-    EarlyFragTest = vk.VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
-    Fragment = vk.VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-    LateFragTest = vk.VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-    EarlyAndLateFragTest = vk.VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | vk.VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-    ColorAtt = vk.VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-    AllGraphics = vk.VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
+    DrawIndirect,
+    IndexInput,
+    VertexAttributeInput,
+    VertexInput,
+    Vertex,
+    Task,
+    Mesh,
+    PreRasterizationShaders,
+    EarlyFragTest,
+    Fragment,
+    LateFragTest,
+    EarlyAndLateFragTest,
+    ColorAtt,
+    AllGraphics,
 
     // Compute pipeline (independent of graphics; ordered after DrawIndirect for indirect dispatch)
-    Compute = vk.VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+    Compute,
 
     // Transfer pipeline (independent of graphics and compute)
-    Copy = vk.VK_PIPELINE_STAGE_2_COPY_BIT,
-    Blit = vk.VK_PIPELINE_STAGE_2_BLIT_BIT,
-    Clear = vk.VK_PIPELINE_STAGE_2_CLEAR_BIT,
-    Transfer = vk.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, // Copy | Blit | Resolve | Clear
+    Copy,
+    Blit,
+    Clear,
+    Transfer, // Copy | Blit | Resolve | Clear
 
     // Whole queue / Host pseudo-stage
-    AllCmds = vk.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-    Host = vk.VK_PIPELINE_STAGE_2_HOST_BIT,
+    AllCmds,
+    Host,
+
+    pub fn toVkFlag(self: PipeStage) vk.VkPipelineStageFlagBits2 {
+        return switch (self) {
+            .None => vk.VK_PIPELINE_STAGE_2_NONE,
+
+            // Graphics pipeline (logical execution order)
+            .DrawIndirect => vk.VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,
+            .IndexInput => vk.VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT,
+            .VertexAttributeInput => vk.VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
+            .VertexInput => vk.VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT, // IndexInput | VertexAttributeInput
+            .Vertex => vk.VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT,
+            .Task => vk.VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT,
+            .Mesh => vk.VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT,
+            .PreRasterizationShaders => vk.VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT, // Vertex | Task | Mesh
+            .EarlyFragTest => vk.VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
+            .Fragment => vk.VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+            .LateFragTest => vk.VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+            .EarlyAndLateFragTest => vk.VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | vk.VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+            .ColorAtt => vk.VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+            .AllGraphics => vk.VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
+
+            // Compute pipeline (independent of graphics; ordered after DrawIndirect for indirect dispatch)
+            .Compute => vk.VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+
+            // Transfer pipeline (independent of graphics and compute)
+            .Copy => vk.VK_PIPELINE_STAGE_2_COPY_BIT,
+            .Blit => vk.VK_PIPELINE_STAGE_2_BLIT_BIT,
+            .Clear => vk.VK_PIPELINE_STAGE_2_CLEAR_BIT,
+            .Transfer => vk.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, // Copy | Blit | Resolve | Clear
+
+            // Whole queue / Host pseudo-stage
+            .AllCmds => vk.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            .Host => vk.VK_PIPELINE_STAGE_2_HOST_BIT,
+        };
+    }
 };
 
-pub const PipeAccess = enum(vk.VkAccessFlagBits2) {
-    None = vk.VK_ACCESS_2_NONE,
+pub const PipeAccess = enum {
+    None,
 
     // Fixed-function pre-shader input (DrawIndirect / IndexInput / VertexAttributeInput)
-    IndirectRead = vk.VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT,
-    IndexRead = vk.VK_ACCESS_2_INDEX_READ_BIT,
-    VertexAttributeRead = vk.VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT,
+    IndirectRead,
+    IndexRead,
+    VertexAttributeRead,
 
     // Descriptor heaps (any shader stage)
-    ResourceHeapRead = vk.VK_ACCESS_2_RESOURCE_HEAP_READ_BIT_EXT,
-    SamplerHeapRead = vk.VK_ACCESS_2_SAMPLER_HEAP_READ_BIT_EXT,
+    ResourceHeapRead,
+    SamplerHeapRead,
 
     // Shader stages (Vertex / Task / Mesh / Fragment / Compute)
-    UniformRead = vk.VK_ACCESS_2_UNIFORM_READ_BIT,
-    SampledRead = vk.VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-    StorageRead = vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT,
-    StorageWrite = vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
-    StorageReadWrite = vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT | vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+    UniformRead,
+    SampledRead,
+    StorageRead,
+    StorageWrite,
+    StorageReadWrite,
 
     // Fragment tests (EarlyFragTest / LateFragTest)
-    DepthStencilRead = vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
-    DepthStencilWrite = vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-    DepthStencilReadWrite = vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+    DepthStencilRead,
+    DepthStencilWrite,
+    DepthStencilReadWrite,
 
     // Color attachment output (ColorAtt)
-    ColorAttRead = vk.VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
-    ColorAttWrite = vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-    ColorAttReadWrite = vk.VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+    ColorAttRead,
+    ColorAttWrite,
+    ColorAttReadWrite,
 
     // Transfer (Copy / Blit / Clear / Transfer)
-    TransferRead = vk.VK_ACCESS_2_TRANSFER_READ_BIT,
-    TransferWrite = vk.VK_ACCESS_2_TRANSFER_WRITE_BIT,
-    TransferReadWrite = vk.VK_ACCESS_2_TRANSFER_READ_BIT | vk.VK_ACCESS_2_TRANSFER_WRITE_BIT,
+    TransferRead,
+    TransferWrite,
+    TransferReadWrite,
 
     // Host pseudo-stage (Host)
-    HostRead = vk.VK_ACCESS_2_HOST_READ_BIT,
-    HostWrite = vk.VK_ACCESS_2_HOST_WRITE_BIT,
+    HostRead,
+    HostWrite,
 
     // Generic fallback (any stage)
-    MemoryRead = vk.VK_ACCESS_2_MEMORY_READ_BIT,
-    MemoryWrite = vk.VK_ACCESS_2_MEMORY_WRITE_BIT,
-    MemoryReadWrite = vk.VK_ACCESS_2_MEMORY_READ_BIT | vk.VK_ACCESS_2_MEMORY_WRITE_BIT,
+    MemoryRead,
+    MemoryWrite,
+    MemoryReadWrite,
+
+    pub fn toVkFlag(self: PipeAccess) vk.VkAccessFlagBits2 {
+        return switch (self) {
+            .None => vk.VK_ACCESS_2_NONE,
+
+            // Fixed-function pre-shader input (DrawIndirect / IndexInput / VertexAttributeInput)
+            .IndirectRead => vk.VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT,
+            .IndexRead => vk.VK_ACCESS_2_INDEX_READ_BIT,
+            .VertexAttributeRead => vk.VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT,
+
+            // Descriptor heaps (any shader stage)
+            .ResourceHeapRead => vk.VK_ACCESS_2_RESOURCE_HEAP_READ_BIT_EXT,
+            .SamplerHeapRead => vk.VK_ACCESS_2_SAMPLER_HEAP_READ_BIT_EXT,
+
+            // Shader stages (Vertex / Task / Mesh / Fragment / Compute)
+            .UniformRead => vk.VK_ACCESS_2_UNIFORM_READ_BIT,
+            .SampledRead => vk.VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+            .StorageRead => vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT,
+            .StorageWrite => vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+            .StorageReadWrite => vk.VK_ACCESS_2_SHADER_STORAGE_READ_BIT | vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+
+            // Fragment tests (EarlyFragTest / LateFragTest)
+            .DepthStencilRead => vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
+            .DepthStencilWrite => vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+            .DepthStencilReadWrite => vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+
+            // Color attachment output (ColorAtt)
+            .ColorAttRead => vk.VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
+            .ColorAttWrite => vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+            .ColorAttReadWrite => vk.VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+
+            // Transfer (Copy / Blit / Clear / Transfer)
+            .TransferRead => vk.VK_ACCESS_2_TRANSFER_READ_BIT,
+            .TransferWrite => vk.VK_ACCESS_2_TRANSFER_WRITE_BIT,
+            .TransferReadWrite => vk.VK_ACCESS_2_TRANSFER_READ_BIT | vk.VK_ACCESS_2_TRANSFER_WRITE_BIT,
+
+            // Host pseudo-stage (Host)
+            .HostRead => vk.VK_ACCESS_2_HOST_READ_BIT,
+            .HostWrite => vk.VK_ACCESS_2_HOST_WRITE_BIT,
+
+            // Generic fallback (any stage)
+            .MemoryRead => vk.VK_ACCESS_2_MEMORY_READ_BIT,
+            .MemoryWrite => vk.VK_ACCESS_2_MEMORY_WRITE_BIT,
+            .MemoryReadWrite => vk.VK_ACCESS_2_MEMORY_READ_BIT | vk.VK_ACCESS_2_MEMORY_WRITE_BIT,
+        };
+    }
 
     pub fn isReadOnly(self: PipeAccess) bool {
         return switch (self) {
@@ -247,15 +340,15 @@ pub const PipeAccess = enum(vk.VkAccessFlagBits2) {
         return self.writeOnlyBits() != 0;
     }
 
-    pub fn writeOnlyBits(self: PipeAccess) u64 {
-        const writeMask: u64 =
+    pub fn writeOnlyBits(self: PipeAccess) vk.VkAccessFlagBits2 {
+        const writeMask: vk.VkAccessFlagBits2 =
             vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
             vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
             vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
             vk.VK_ACCESS_2_TRANSFER_WRITE_BIT |
             vk.VK_ACCESS_2_HOST_WRITE_BIT |
             vk.VK_ACCESS_2_MEMORY_WRITE_BIT;
-        return @intFromEnum(self) & writeMask;
+        return self.toVkFlag() & writeMask;
     }
 };
 

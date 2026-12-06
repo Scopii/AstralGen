@@ -135,7 +135,7 @@ pub const Cmd = struct {
                 return;
             }
 
-            self.writeTimestamp(qPool, @intFromEnum(pipeStage), index);
+            self.writeTimestamp(qPool, pipeStage.toVkFlag(), index);
 
             var queryPair = QueryPair{ .typ = typ, .startIndex = index };
             queryPair.name.appendSliceAssumeCapacity(name);
@@ -161,7 +161,7 @@ pub const Cmd = struct {
                 return null;
             }
 
-            self.writeTimestamp(qPool, @intFromEnum(pipeStage), index);
+            self.writeTimestamp(qPool, pipeStage.toVkFlag(), index);
 
             var queryPair = QueryPair{ .typ = typ, .startIndex = index };
             queryPair.name.appendSliceAssumeCapacity(name);
@@ -188,7 +188,7 @@ pub const Cmd = struct {
                 return;
             }
 
-            self.writeTimestamp(qPool, @intFromEnum(pipeStage), index);
+            self.writeTimestamp(qPool, pipeStage.toVkFlag(), index);
             const query = self.timeQueries.getPtrByKey(id);
             query.endIndex = index;
             self.timeQueryCounter += 1;
@@ -642,65 +642,65 @@ pub const Cmd = struct {
 
         // Rasterization & Geometry
         if (force or cur.polygonMode != new.polygonMode) {
-            vkFn.vkCmdSetPolygonModeEXT.?(cmd, @intFromEnum(new.polygonMode));
+            vkFn.vkCmdSetPolygonModeEXT.?(cmd, new.polygonMode.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.cullMode != new.cullMode) {
-            vk.vkCmdSetCullMode(cmd, @intFromEnum(new.cullMode));
+            vk.vkCmdSetCullMode(cmd, new.cullMode.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.frontFace != new.frontFace) {
-            vk.vkCmdSetFrontFace(cmd, @intFromEnum(new.frontFace));
+            vk.vkCmdSetFrontFace(cmd, new.frontFace.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.topology != new.topology) {
-            vk.vkCmdSetPrimitiveTopology(cmd, @intFromEnum(new.topology));
+            vk.vkCmdSetPrimitiveTopology(cmd, new.topology.toVkFlag());
             stateChanges += 1;
         }
 
         if (force or cur.primitiveRestart != new.primitiveRestart) {
-            vk.vkCmdSetPrimitiveRestartEnable(cmd, @intFromEnum(new.primitiveRestart));
+            vk.vkCmdSetPrimitiveRestartEnable(cmd, new.primitiveRestart.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.rasterDiscard != new.rasterDiscard) {
-            vk.vkCmdSetRasterizerDiscardEnable(cmd, @intFromEnum(new.rasterDiscard));
+            vk.vkCmdSetRasterizerDiscardEnable(cmd, new.rasterDiscard.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.rasterSamples != new.rasterSamples) {
-            vkFn.vkCmdSetRasterizationSamplesEXT.?(cmd, @intFromEnum(new.rasterSamples));
+            vkFn.vkCmdSetRasterizationSamplesEXT.?(cmd, new.rasterSamples.toVkFlag());
             stateChanges += 1;
         }
 
-        const sampleMask: u32 = @intFromEnum(new.sample.sampleMask);
+        const sampleMask: u32 = new.sample.sampleMask.toVkFlag();
         if (force or !std.meta.eql(cur.sample, new.sample)) {
-            vkFn.vkCmdSetSampleMaskEXT.?(cmd, @intFromEnum(new.sample.sampling), &sampleMask);
+            vkFn.vkCmdSetSampleMaskEXT.?(cmd, new.sample.sampling.toVkFlag(), &sampleMask);
             stateChanges += 1;
         }
 
         // Depth & Stencil
         if (force or cur.depthBoundsTest != new.depthBoundsTest) {
-            vk.vkCmdSetDepthBoundsTestEnable(cmd, @intFromEnum(new.depthBoundsTest));
+            vk.vkCmdSetDepthBoundsTestEnable(cmd, new.depthBoundsTest.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.depthBias != new.depthBias) {
-            vk.vkCmdSetDepthBiasEnable(cmd, @intFromEnum(new.depthBias));
+            vk.vkCmdSetDepthBiasEnable(cmd, new.depthBias.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.depthClamp != new.depthClamp) {
-            vkFn.vkCmdSetDepthClampEnableEXT.?(cmd, @intFromEnum(new.depthClamp));
+            vkFn.vkCmdSetDepthClampEnableEXT.?(cmd, new.depthClamp.toVkFlag());
             stateChanges += 1;
         }
 
         if (force or cur.depthTest != new.depthTest) {
-            vk.vkCmdSetDepthTestEnable(cmd, @intFromEnum(new.depthTest));
+            vk.vkCmdSetDepthTestEnable(cmd, new.depthTest.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.depthWrite != new.depthWrite) {
-            vk.vkCmdSetDepthWriteEnable(cmd, @intFromEnum(new.depthWrite));
+            vk.vkCmdSetDepthWriteEnable(cmd, new.depthWrite.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.depthCompare != new.depthCompare) {
-            vk.vkCmdSetDepthCompareOp(cmd, @intFromEnum(new.depthCompare));
+            vk.vkCmdSetDepthCompareOp(cmd, new.depthCompare.toVkFlag());
             stateChanges += 1;
         }
         if (force or !std.meta.eql(cur.depthValues, new.depthValues)) {
@@ -709,36 +709,36 @@ pub const Cmd = struct {
         }
 
         if (force or cur.stencilTest != new.stencilTest) {
-            vk.vkCmdSetStencilTestEnable(cmd, @intFromEnum(new.stencilTest));
+            vk.vkCmdSetStencilTestEnable(cmd, new.stencilTest.toVkFlag());
             stateChanges += 1;
         }
         if (force or !std.meta.eql(cur.stencilOp, new.stencilOp)) {
             vk.vkCmdSetStencilOp(
                 cmd,
-                @intFromEnum(new.stencilOp.faceMask),
-                @intFromEnum(new.stencilOp.failOp),
-                @intFromEnum(new.stencilOp.passOp),
-                @intFromEnum(new.stencilOp.depthFailOp),
-                @intFromEnum(new.stencilOp.compareOp),
+                new.stencilOp.faceMask.toVkFlag(),
+                new.stencilOp.failOp.toVkFlag(),
+                new.stencilOp.passOp.toVkFlag(),
+                new.stencilOp.depthFailOp.toVkFlag(),
+                new.stencilOp.compareOp.toVkFlag(),
             );
             stateChanges += 1;
         }
         if (force or !std.meta.eql(cur.stencilCompare, new.stencilCompare)) {
-            vk.vkCmdSetStencilCompareMask(cmd, @intFromEnum(new.stencilCompare.faceMask), new.stencilCompare.mask);
+            vk.vkCmdSetStencilCompareMask(cmd, new.stencilCompare.faceMask.toVkFlag(), new.stencilCompare.mask);
             stateChanges += 1;
         }
         if (force or !std.meta.eql(cur.stencilWrite, new.stencilWrite)) {
-            vk.vkCmdSetStencilWriteMask(cmd, @intFromEnum(new.stencilWrite.faceMask), new.stencilWrite.mask);
+            vk.vkCmdSetStencilWriteMask(cmd, new.stencilWrite.faceMask.toVkFlag(), new.stencilWrite.mask);
             stateChanges += 1;
         }
         if (force or !std.meta.eql(cur.stencilReference, new.stencilReference)) {
-            vk.vkCmdSetStencilReference(cmd, @intFromEnum(new.stencilReference.faceMask), new.stencilReference.mask);
+            vk.vkCmdSetStencilReference(cmd, new.stencilReference.faceMask.toVkFlag(), new.stencilReference.mask);
             stateChanges += 1;
         }
 
         // Color & Blending
         if (force or cur.colorBlend != new.colorBlend) {
-            const blendEnable = @intFromEnum(new.colorBlend);
+            const blendEnable = new.colorBlend.toVkFlag();
             const colorBlendAttachments = [8]vk.VkBool32{ blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable, blendEnable };
             vkFn.vkCmdSetColorBlendEnableEXT.?(cmd, 0, 8, &colorBlendAttachments);
             stateChanges += 1;
@@ -746,12 +746,12 @@ pub const Cmd = struct {
 
         if (force or !std.meta.eql(cur.colorBlendEquation, new.colorBlendEquation)) {
             const blendEquation = vk.VkColorBlendEquationEXT{
-                .srcColorBlendFactor = @intFromEnum(new.colorBlendEquation.srcColor),
-                .dstColorBlendFactor = @intFromEnum(new.colorBlendEquation.dstColor),
-                .colorBlendOp = @intFromEnum(new.colorBlendEquation.colorOperation),
-                .srcAlphaBlendFactor = @intFromEnum(new.colorBlendEquation.srcAlpha),
-                .dstAlphaBlendFactor = @intFromEnum(new.colorBlendEquation.dstAlpha),
-                .alphaBlendOp = @intFromEnum(new.colorBlendEquation.alphaOperation),
+                .srcColorBlendFactor = new.colorBlendEquation.srcColor.toVkFlag(),
+                .dstColorBlendFactor = new.colorBlendEquation.dstColor.toVkFlag(),
+                .colorBlendOp = new.colorBlendEquation.colorOperation.toVkFlag(),
+                .srcAlphaBlendFactor = new.colorBlendEquation.srcAlpha.toVkFlag(),
+                .dstAlphaBlendFactor = new.colorBlendEquation.dstAlpha.toVkFlag(),
+                .alphaBlendOp = new.colorBlendEquation.alphaOperation.toVkFlag(),
             };
             const equations = [8]vk.VkColorBlendEquationEXT{ blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation, blendEquation };
             vkFn.vkCmdSetColorBlendEquationEXT.?(cmd, 0, 8, &equations);
@@ -765,27 +765,27 @@ pub const Cmd = struct {
         }
 
         if (force or cur.colorWriteMask != new.colorWriteMask) {
-            const colMask = @intFromEnum(new.colorWriteMask);
+            const colMask = new.colorWriteMask.toVkFlag();
             const colWriteMasks = [8]vk.VkColorComponentFlags{ colMask, colMask, colMask, colMask, colMask, colMask, colMask, colMask };
             vkFn.vkCmdSetColorWriteMaskEXT.?(cmd, 0, 8, &colWriteMasks);
             stateChanges += 1;
         }
 
         if (force or cur.alphaToOne != new.alphaToOne) {
-            vkFn.vkCmdSetAlphaToOneEnableEXT.?(cmd, @intFromEnum(new.alphaToOne));
+            vkFn.vkCmdSetAlphaToOneEnableEXT.?(cmd, new.alphaToOne.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.alphaToCoverage != new.alphaToCoverage) {
-            vkFn.vkCmdSetAlphaToCoverageEnableEXT.?(cmd, @intFromEnum(new.alphaToCoverage));
+            vkFn.vkCmdSetAlphaToCoverageEnableEXT.?(cmd, new.alphaToCoverage.toVkFlag());
             stateChanges += 1;
         }
 
         if (force or cur.logicOp != new.logicOp) {
-            vkFn.vkCmdSetLogicOpEnableEXT.?(cmd, @intFromEnum(new.logicOp));
+            vkFn.vkCmdSetLogicOpEnableEXT.?(cmd, new.logicOp.toVkFlag());
             stateChanges += 1;
         }
         if (force or cur.logicOpType != new.logicOpType) {
-            vkFn.vkCmdSetLogicOpEXT.?(cmd, @intFromEnum(new.logicOpType));
+            vkFn.vkCmdSetLogicOpEXT.?(cmd, new.logicOpType.toVkFlag());
             stateChanges += 1;
         }
 
@@ -795,11 +795,11 @@ pub const Cmd = struct {
             stateChanges += 1;
         }
         if (force or cur.conservativeRasterMode != new.conservativeRasterMode) {
-            vkFn.vkCmdSetConservativeRasterizationModeEXT.?(cmd, @intFromEnum(new.conservativeRasterMode));
+            vkFn.vkCmdSetConservativeRasterizationModeEXT.?(cmd, new.conservativeRasterMode.toVkFlag());
             stateChanges += 1;
         }
 
-        const combinerOps = [2]vk.VkFragmentShadingRateCombinerOpKHR{ @intFromEnum(new.fragShadingRate.operation1), @intFromEnum(new.fragShadingRate.operation2) };
+        const combinerOps = [2]vk.VkFragmentShadingRateCombinerOpKHR{ new.fragShadingRate.operation1.toVkFlag(), new.fragShadingRate.operation2.toVkFlag() };
         const extent = vk.VkExtent2D{ .width = new.fragShadingRate.width, .height = new.fragShadingRate.height };
         if (force or !std.meta.eql(cur.fragShadingRate, new.fragShadingRate)) {
             vkFn.vkCmdSetFragmentShadingRateKHR.?(cmd, &extent, &combinerOps);

@@ -67,7 +67,7 @@ pub const RenderRegistryData = struct {
 
     pub fn getPass(self: *const RenderRegistryData, passName: []const u8) !*const Pass {
         const passId = self.passIdMap.get(passName) orelse return error.PassStringHasNoPassId;
-        return self.passes.getConstPtrByKey(passId);
+        if (self.passes.isKeyUsed(passId) == true) return self.passes.getConstPtrByKey(passId) else return error.PassIdHasNoDefinition;
     }
 
     pub fn getPassById(self: *const RenderRegistryData, passId: PassId) !*const Pass {

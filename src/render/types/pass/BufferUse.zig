@@ -8,7 +8,7 @@ pub fn BufferRaw(comptime BufType: type) type {
         buf: BufType,
         stage: vhE.PipeStage,
         access: vhE.PipeAccess,
-        shaderSlot: ?u32,
+        shaderSlot: ?u8,
 
         pub fn swapBuf(self: @This(), newBuf: anytype) BufferRaw(@TypeOf(newBuf)) {
             return .{ .buf = newBuf, .stage = self.stage, .access = self.access, .shaderSlot = self.shaderSlot };

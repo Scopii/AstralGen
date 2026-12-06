@@ -10,7 +10,7 @@ pub fn TextureRaw(comptime TexTyp: type) type {
         access: vhE.PipeAccess,
         layout: vhE.ImageLayout,
         descUse: vhE.TexDescriptor,
-        shaderSlot: ?u32 = null,
+        shaderSlot: ?u8,
 
         pub fn swapTex(self: @This(), newTex: anytype) TextureRaw(@TypeOf(newTex)) {
             return .{ .tex = newTex, .stage = self.stage, .access = self.access, .layout = self.layout, .descUse = self.descUse, .shaderSlot = self.shaderSlot };
