@@ -44,9 +44,9 @@ pub const ResourceMan = struct {
         self.vma.deinit();
     }
 
-    pub fn update(self: *ResourceMan, flightId: u8, curFrame: u64) !void {
+    pub fn update(self: *ResourceMan, flightId: u8, curFrame: u64, io: std.Io) !void {
         // if (rc.GPU_READBACK == true) try self.printReadbackBuf(rc.readbackSB.id, vhT.ReadbackData);
-        try self.descMan.updateDescriptors(self.vma.gpi, flightId);
+        try self.descMan.updateDescriptors(self.vma.gpi, flightId, io);
         if (false) std.debug.print("ResMan Updated (Frame {}) (Flight {})\n", .{ curFrame, flightId });
     }
 

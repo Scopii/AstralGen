@@ -2,7 +2,7 @@
     .name = .AstralGen,
     .version = "0.0.0",
     .fingerprint = 0x410593d5eb103936, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.15.2",
+    .minimum_zig_version = "0.17.1",
 
     .dependencies = .{
         //Vulkan
@@ -12,17 +12,17 @@
         // },
         //Game related Math
         .zmath = .{
-            .url = "https://github.com/zig-gamedev/zmath/archive/3a5955b2b72cd081563fbb084eff05bffd1e3fbb.tar.gz",
-            .hash = "zmath-0.11.0-dev-wjwivdMsAwD-xaLj76YHUq3t9JDH-X16xuMTmnDzqbu2",
+            .url = "https://github.com/zig-gamedev/zmath/archive/43250209495cfb8a1a8d56c2977c563139c6eafe.tar.gz",
+            .hash = "zmath-0.11.0-dev-wjwivaAtAwA7W0_rRXAqdwjWGigw6_pxgsYtAdjUbqUj",
         },
         //CPU Profiling
         .ztracy = .{
-            .url = "https://github.com/zig-gamedev/ztracy/archive/e7b401dea9ce006f8b236e3a2ca1a9f3d5c3e896.tar.gz",
-            .hash = "ztracy-0.14.0-dev-zHJSq78GGQC904aYvBPn6OOvRVOq_opAwDfeHZdvQyej",
+            .url = "https://github.com/zig-gamedev/ztracy/archive/bdfdda4a26efa0313b2a946ea6e20b17ca662610.tar.gz",
+            .hash = "ztracy-0.14.0-dev-zHJSq9z8HABbd1ox7CLCQ3TnAI732qPPAjkY1PyaMibf",
         },
         .zgui = .{
-            .url = "https://github.com/zig-gamedev/zgui/archive/d9e7b7f78c66113f7e8193a92b6df2d7157dad54.tar.gz",
-            .hash = "zgui-0.6.0-dev--L6sZBwNbgDQ972BBK7975zsIGG1ODTS33kcTMQfh3km",
+            .url = "https://github.com/zig-gamedev/zgui/archive/1260767323dd59875d09b7c2c44bacaa10517720.tar.gz",
+            .hash = "zgui-0.6.0-dev--L6sZGRTbgCYz3hVnBNyOiTSoZSCnXC2Hkz3RvwwSRkd",
         },
         // .zgui =.{ .path = "../../zgui" },
         .vulkan_headers = .{
@@ -36,6 +36,10 @@
         .sdl3 = .{
             .url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.4/SDL3-3.4.4.tar.gz",
             .hash = "N-V-__8AAFBd8gLU8L-pRGmSU4fr2bXYLPy4vz7A7hznx_Wq",
+        },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=zig-0.17.x#cfac21f3199b2b02ce3fd7db652aa456421fe4ab",
+            .hash = "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx",
         },
     },
 

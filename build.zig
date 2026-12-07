@@ -1,4 +1,5 @@
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 // const sc = @import("src/.configs/shaderConfig.zig");
 
 pub fn build(b: *std.Build) void {
@@ -7,7 +8,15 @@ pub fn build(b: *std.Build) void {
 
     const check = b.step("check", "check everything");
 
-    const c_module = b.addModule("c", .{ .root_source_file = b.path("src/.modules/c.zig") });
+    const translate_c = b.dependency("translate_c", .{});
+    
+    const c_translate: Translator = .init(translate_c, .{
+        .c_source_file = b.path("include/c.h"),
+        .target = target,
+        .optimize = optimize,
+        .default_init = true,
+    });
+    const c_module = c_translate.mod;
 
     const exe = b.addExecutable(.{
         .name = "AstralGen",
@@ -22,24 +31,35 @@ pub fn build(b: *std.Build) void {
 
     exe.root_module.addImport("c", c_module);
 
-    exe.addCSourceFile(.{
+    exe.root_module.addCSourceFile(.{
         .file = b.path("src/.modules/imgui_ctx.cpp"),
-        .flags = &.{"-std=c++17"},
+        .flags = &.{ "-std=c++17", "-DIMGUI_DISABLE_OBSOLETE_FUNCTIONS" },
     });
 
-    exe.linkLibCpp();
-    exe.linkLibC();
+    exe.root_module.link_libcpp = true;
+    exe.root_module.link_libc = true;
 
     // 2. Add dependencies
     const zgui_dep = b.dependency("zgui", .{
         .target = target,
         .optimize = optimize,
-        .backend = .sdl3,
+        .backend = .no_backend,
         // .vulkan_include = b.path("include").getPath(b),
     });
     exe.root_module.addImport("zgui", zgui_dep.module("root"));
-    exe.linkLibrary(zgui_dep.artifact("imgui"));
-    exe.addIncludePath(zgui_dep.path("libs/imgui"));
+    exe.root_module.linkLibrary(zgui_dep.artifact("imgui"));
+    exe.root_module.addIncludePath(zgui_dep.path("libs/imgui"));
+    exe.root_module.addCSourceFile(.{
+        .file = zgui_dep.path("libs/imgui/backends/imgui_impl_sdl3.cpp"),
+        .flags = &.{
+            "-std=c++17",
+            "-fno-sanitize=undefined",
+            "-Wno-elaborated-enum-base",
+            "-Wno-error=date-time",
+            "-DIMGUI_DISABLE_OBSOLETE_FUNCTIONS",
+            "-DIMGUI_IMPL_API=extern \"C\"",
+        },
+    });
 
     // 3. Setup Include Paths
     const local_include_path = b.path("include"); // Cause imgui_bridge.h
@@ -49,17 +69,15 @@ pub fn build(b: *std.Build) void {
     };
 
     for (include_paths) |path| {
-        exe.addIncludePath(path);
-        c_module.addIncludePath(path);
+        exe.root_module.addIncludePath(path);
+        c_translate.addIncludePath(path);
     }
 
     const vma_dep = b.dependency("vma", .{});
-    exe.addIncludePath(vma_dep.path("include"));
-    c_module.addIncludePath(vma_dep.path("include"));
-    c_module.addCMacro("VMA_STATIC_VULKAN_FUNCTIONS", "0");
-    c_module.addCMacro("VMA_DYNAMIC_VULKAN_FUNCTIONS", "1");
+    exe.root_module.addIncludePath(vma_dep.path("include"));
+    c_translate.addIncludePath(vma_dep.path("include"));
 
-    exe.addCSourceFile(.{
+    exe.root_module.addCSourceFile(.{
         .file = b.path("src/.modules/vmaLink.cpp"),
         .flags = &.{"-std=c++17"}, //"-O3", "-g0"
     });
@@ -67,22 +85,22 @@ pub fn build(b: *std.Build) void {
     // 5. Link Libraries
 
     const vk_dep = b.dependency("vulkan_headers", .{});
-    exe.addIncludePath(vk_dep.path("include"));
-    c_module.addIncludePath(vk_dep.path("include"));
-    exe.addLibraryPath(b.path("libs/vulkan"));
+    exe.root_module.addIncludePath(vk_dep.path("include"));
+    c_translate.addIncludePath(vk_dep.path("include"));
+    exe.root_module.addLibraryPath(b.path("libs/vulkan"));
 
     const sdl3_dep = b.dependency("sdl3", .{});
-    exe.addIncludePath(sdl3_dep.path("include"));
-    c_module.addIncludePath(sdl3_dep.path("include"));
-    exe.addLibraryPath(b.path("libs/SDL3"));
-    exe.linkSystemLibrary("SDL3");
+    exe.root_module.addIncludePath(sdl3_dep.path("include"));
+    c_translate.addIncludePath(sdl3_dep.path("include"));
+    exe.root_module.addLibraryPath(b.path("libs/SDL3"));
+    exe.root_module.linkSystemLibrary("SDL3", .{});
 
     // Link Vulkan library
     if (target.result.os.tag == .windows) {
-        exe.addObjectFile(b.path("AstralGen.res")); // Windows Exe Metadata
-        exe.linkSystemLibrary("vulkan-1");
+        exe.root_module.addObjectFile(b.path("AstralGen.res")); // Windows Exe Metadata
+        exe.root_module.linkSystemLibrary("vulkan-1", .{});
     } else {
-        exe.linkSystemLibrary("vulkan");
+        exe.root_module.linkSystemLibrary("vulkan", .{});
     }
 
     // GameDev Libs:
@@ -94,14 +112,16 @@ pub fn build(b: *std.Build) void {
         .on_demand = b.option(bool, "on_demand", "Build tracy with TRACY_ON_DEMAND") orelse false,
     };
     const ztracy = b.dependency("ztracy", .{
+        .target = target,
+        .optimize = optimize,
         .enable_ztracy = options.enable_ztracy,
         .enable_fibers = options.enable_fibers,
         .on_demand = options.on_demand,
     });
     exe.root_module.addImport("ztracy", ztracy.module("root"));
-    exe.linkLibrary(ztracy.artifact("tracy"));
+    exe.root_module.linkLibrary(ztracy.artifact("tracy"));
 
-    const zmath_dep = b.dependency("zmath", .{ .target = target });
+    const zmath_dep = b.dependency("zmath", .{ .target = target, .optimize = optimize });
     exe.root_module.addImport("zmath", zmath_dep.module("root"));
 
     if (target.result.os.tag == .windows) {
@@ -110,17 +130,10 @@ pub fn build(b: *std.Build) void {
 
     b.installArtifact(exe);
 
-    // Create Shader directory if needed
-    std.fs.cwd().makePath("zig-out/shaders") catch |err| {
-        std.debug.print("Failed to create directory '{s}': {}\n", .{ "zig-out/shaders", err });
-    };
-
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
 
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step("run", "Run the app");
     run_step.dependOn(&run_cmd.step);

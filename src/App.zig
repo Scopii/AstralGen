@@ -47,6 +47,7 @@ pub const FrameData = struct {
 
 pub const App = struct {
     memoryMan: *MemoryManager,
+    io: std.Io,
     rng: RNGenerator,
 
     data: EngineData,
@@ -60,7 +61,7 @@ pub const App = struct {
 
     renderer: Renderer,
 
-    pub fn init(memoryMan: *MemoryManager) !App {
+    pub fn init(memoryMan: *MemoryManager, io: std.Io) !App {
         var data: EngineData = .{};
 
         try RenderRegistrySys.init(&data.renderRegistry, memoryMan.getAllocator());
@@ -71,14 +72,14 @@ pub const App = struct {
         };
         errdefer WindowSys.deinit(&data.window);
 
-        ShaderSys.init(&data.shader, memoryMan.getAllocator()) catch |err| {
+        ShaderSys.init(&data.shader, memoryMan.getAllocator(), io) catch |err| {
             WindowSys.showErrorBox("Astral App Error", "File Manager could not launch");
             std.debug.print("Err {}\n", .{err});
             return error.ShaderCompilerFailed;
         };
         errdefer ShaderSys.deinit(&data.shader, memoryMan.getAllocator());
 
-        var renderer = Renderer.init(memoryMan) catch |err| {
+        var renderer = Renderer.init(memoryMan, io) catch |err| {
             WindowSys.showErrorBox("Astral App Error", "Renderer could not launch");
             std.debug.print("Err {}\n", .{err});
             return error.RendererManagerFailed;
@@ -88,6 +89,7 @@ pub const App = struct {
         return .{
             .data = data,
             .memoryMan = memoryMan,
+            .io = io,
             .renderer = renderer,
             .rng = RNGenerator.init(std.Random.Xoshiro256, 1000),
         };
@@ -205,14 +207,14 @@ pub const App = struct {
         const renderer = &self.renderer;
         var frameData: FrameData = undefined;
 
-        TimeSys.init(&self.data.time);
+        TimeSys.init(&self.data.time, self.io);
 
         const US_PER_FRAME: u64 = std.time.us_per_s / rc.FRAME_LIMIT;
-        var LAST_FRAME: u64 = @intCast(std.time.microTimestamp());
+        var LAST_FRAME: u64 = @intCast(@divTrunc(std.Io.Timestamp.now(self.io, .awake).nanoseconds, std.time.ns_per_us));
         var US_WAITED: u64 = 0;
 
         while (true) {
-            const CUR_TIME: u64 = @intCast(std.time.microTimestamp());
+            const CUR_TIME: u64 = @intCast(@divTrunc(std.Io.Timestamp.now(self.io, .awake).nanoseconds, std.time.ns_per_us));
             const delta = CUR_TIME - LAST_FRAME;
             LAST_FRAME = CUR_TIME;
             US_WAITED += delta;
@@ -243,7 +245,7 @@ pub const App = struct {
                 if (self.data.window.openWindows == 0) continue;
 
                 // Update Time
-                TimeSys.update(&self.data.time);
+                TimeSys.update(&self.data.time, self.io);
                 const dt = TimeSys.getDeltaTime(&self.data.time, .nano, f64);
                 frameData.runTime = TimeSys.getRuntime(&self.data.time, .seconds, f32);
                 frameData.deltaTime = @floatCast(dt);
@@ -261,7 +263,7 @@ pub const App = struct {
                 // std.debug.print("RenderRegistrySys Update: {d:.3} ms\n", .{@as(f64, @floatFromInt(std.time.microTimestamp() - start)) / 1_000.0});
 
                 // const start = std.time.microTimestamp();
-                try RenderGraphSys.build(&self.data.renderGraph, &self.data.renderRegistry, &self.data.viewport, &self.data.window, &self.data.input);
+                try RenderGraphSys.build(&self.data.renderGraph, &self.data.renderRegistry, &self.data.viewport, &self.data.window, &self.data.input, self.io);
                 // std.debug.print("Frame Graph Build: {d:.3} ms\n", .{@as(f64, @floatFromInt(std.time.microTimestamp() - start)) / 1_000.0});
 
                 try RenderAssignerSys.assign(
@@ -295,7 +297,7 @@ pub const App = struct {
 
                 if (rc.EARLY_GPU_WAIT == false) try renderer.waitForGpu();
 
-                try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.data.renderRegistry, &self.data.renderCompiler, &self.rendererQueue, self.memoryMan);
+                try ShaderSys.update(&self.data.shader, &self.shaderQueue, &self.data.renderRegistry, &self.data.renderCompiler, &self.rendererQueue, self.memoryMan, self.io);
                 try self.renderer.update(&self.rendererQueue);
 
                 renderer.draw(sortedRenderNodes, pushData, renderedSwapchains, &self.rendererOutQueue) catch |err| {
@@ -312,7 +314,7 @@ pub const App = struct {
                 // if (rc.CPU_PROFILING or renderer.renderGraph.useGpuProfiling or rc.SWAPCHAIN_PROFILING) std.debug.print("\n", .{});
             } else {
                 const REMAINING_US = US_PER_FRAME - US_WAITED;
-                if (REMAINING_US > 2000) std.Thread.sleep((REMAINING_US - 1000) * 1000);
+                if (REMAINING_US > 2000) self.io.sleep(.fromNanoseconds(@intCast((REMAINING_US - 1000) * 1000)), .awake) catch {};
             }
         }
     }

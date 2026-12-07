@@ -28,7 +28,7 @@ pub const RenderGraphSys = struct {
         if (self.manualPasses.isKeyUsed(passId) == true) self.manualPasses.remove(passId);
     }
 
-    pub fn build(self: *RenderGraphData, renderRegistry: *const RenderRegistryData, viewportData: *const ViewportData, windowData: *const WindowData, inputData: *const InputData) !void {
+    pub fn build(self: *RenderGraphData, renderRegistry: *const RenderRegistryData, viewportData: *const ViewportData, windowData: *const WindowData, inputData: *const InputData, io: std.Io) !void {
         const debug = inputData.renderGraphDebug;
 
         const registryUpdate = self.registryUpdateTracker != renderRegistry.updateCounter;
@@ -38,50 +38,50 @@ pub const RenderGraphSys = struct {
         if (registryUpdate or debug) {
             self.registryUpdateTracker = renderRegistry.updateCounter;
 
-            const start0 = std.time.nanoTimestamp();
+            const start0 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try PassLoadSys.build(&self.passLoad, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: PassLoadSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start0)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: PassLoadSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start0)) / 1_000.0});
         }
 
         if (registryUpdate or viewportUpdate or windowUpdate or debug) {
             self.viewportUpdateTracker = viewportData.updateCounter;
             self.windowUpdateTracker = windowData.updateCounter;
 
-            const start1 = std.time.nanoTimestamp();
+            const start1 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try OutputLoadSys.build(&self.outputLoad, &self.passLoad, renderRegistry, viewportData, self.manualPasses.getConstItems(), debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: OutputLoadSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start1)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: OutputLoadSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start1)) / 1_000.0});
 
-            const start4 = std.time.nanoTimestamp();
+            const start4 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try GraphSys.build(&self.graph, &self.passLoad, &self.outputLoad, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: GraphSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start4)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: GraphSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start4)) / 1_000.0});
 
-            const start2 = std.time.nanoTimestamp();
+            const start2 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try CompositeSys.build(&self.composite, &self.passLoad, &self.outputLoad, &self.graph, renderRegistry, viewportData, windowData, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: CompositeSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start2)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: CompositeSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start2)) / 1_000.0});
 
-            const start3 = std.time.nanoTimestamp();
+            const start3 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try ResourceSys.build(&self.resource, &self.passLoad, &self.composite, &self.outputLoad, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: ResourceSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start3)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: ResourceSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start3)) / 1_000.0});
 
-            const start31 = std.time.nanoTimestamp();
+            const start31 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try TimelineSys.build(&self.timeline, &self.passLoad, &self.resource, &self.composite, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: TimelineSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start31)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: TimelineSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start31)) / 1_000.0});
 
-            const start5 = std.time.nanoTimestamp();
+            const start5 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try OptimizerSys.build(&self.optimizer, &self.passLoad, &self.graph, &self.composite, &self.resource, renderRegistry, &self.timeline, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: OptimizerSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start5)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: OptimizerSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start5)) / 1_000.0});
 
-            const start6 = std.time.nanoTimestamp();
+            const start6 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try LifetimeSys.build(&self.lifetime, &self.passLoad, &self.composite, &self.resource, &self.optimizer, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: LifetimeSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start6)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: LifetimeSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start6)) / 1_000.0});
 
-            const start7 = std.time.nanoTimestamp();
+            const start7 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try ShareSys.build(&self.share, &self.resource, &self.composite, &self.optimizer, &self.lifetime, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: ShareSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start7)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: ShareSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start7)) / 1_000.0});
 
-            const start8 = std.time.nanoTimestamp();
+            const start8 = std.Io.Timestamp.now(io, .awake).nanoseconds;
             try SorterSys.build(&self.sorter, &self.composite, &self.optimizer, &self.share, renderRegistry, debug);
-            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: SorterSys\n", .{@as(f64, @floatFromInt(std.time.nanoTimestamp() - start8)) / 1_000.0});
+            if (rc.FRAME_GRAPH_TIMERS) std.debug.print("{d:.3} us: SorterSys\n", .{@as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start8)) / 1_000.0});
         }
     }
 };

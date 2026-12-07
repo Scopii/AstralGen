@@ -26,7 +26,7 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         const Self = @This();
 
         slotMap: SimpleMap(ItemType, capacity, keyType, keyMax) = .{},
-        links: [capacity]smallKeyType = .{sentinel} ** capacity,
+        links: [capacity]smallKeyType = @splat(sentinel),
 
         inline fn toRaw(key: keyType) RawKey {
             return if (@typeInfo(keyType) == .@"enum") @intFromEnum(key) else key;
@@ -188,7 +188,7 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub inline fn getByKeySave(self: *const Self, key: keyType) ?ItemType {
-            return self.getByKeySave(key);
+            return self.slotMap.getByKeySave(key);
         }
 
         pub inline fn getIndexByKey(self: *const Self, key: keyType) smallKeyType {

@@ -17,6 +17,7 @@ pub const ShaderQueue = struct {
     }
 
     pub const ShaderEvent = union(enum) {
+        none: void,
         // compileShader: *LoadedShader,
     };
 };

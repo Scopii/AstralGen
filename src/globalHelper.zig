@@ -72,7 +72,7 @@ pub fn Id(comptime Int: type, comptime tag: anytype, comptime max: Int) type {
     };
 }
 
-pub fn IdAdvanced(comptime Int: type, comptime tag: anytype, comptime fields: []const struct { @Type(.enum_literal), ?Int }) type {
+pub fn IdAdvanced(comptime Int: type, comptime tag: anytype, comptime fields: []const struct { @EnumLiteral(), ?Int }) type {
     return packed struct {
         idEnum: Enum,
         const Self = @This();
@@ -81,9 +81,13 @@ pub fn IdAdvanced(comptime Int: type, comptime tag: anytype, comptime fields: []
         }
 
         pub const Enum = blk: {
-            var enumFields: [fields.len]std.builtin.Type.EnumField = undefined;
-            for (fields, 0..) |field, index| enumFields[index] = .{ .name = @tagName(field[0]), .value = field[1] orelse std.math.maxInt(Int) - index };
-            break :blk @Type(.{ .@"enum" = .{ .tag_type = Int, .fields = &enumFields, .decls = &.{}, .is_exhaustive = false } });
+            var names: [fields.len][]const u8 = undefined;
+            var values: [fields.len]Int = undefined;
+            for (fields, 0..) |field, index| {
+                names[index] = @tagName(field[0]);
+                values[index] = field[1] orelse std.math.maxInt(Int) - index;
+            }
+            break :blk @Enum(Int, .nonexhaustive, &names, &values);
         };
 
         pub fn id(integer: Int) Self {

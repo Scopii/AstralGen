@@ -5,10 +5,13 @@ const TexPassId = @import("../renderGraph/components.zig").TexPassId;
 const EngineData = @import("../EngineData.zig").EngineData;
 const Window = @import("../window/Window.zig").Window;
 const rc = @import("../.configs/renderConfig.zig");
-const ig = @cImport(@cInclude("imgui_ctx.h"));
 const UiData = @import("UiData.zig").UiData;
 const zgui = @import("zgui");
 const std = @import("std");
+const ig = @import("c");
+
+extern fn ImGui_ImplSDL3_InitForVulkan(window: *const anyopaque) bool;
+extern fn ImGui_ImplSDL3_Shutdown() void;
 
 pub const UiSys = struct {
     pub fn init(ui: *UiData, memoryMan: *MemoryManager) !void {
@@ -91,7 +94,7 @@ pub const UiSys = struct {
             const context = ig.igui_create_context(@ptrCast(ui.fontAtlas));
             ui.contexts.upsert(window.id.val(), @ptrCast(context));
             ig.igui_set_current_context(@ptrCast(context));
-            zgui.backend.initVulkan(window.handle);
+            if (!ImGui_ImplSDL3_InitForVulkan(window.handle)) unreachable;
             zgui.io.setBackendFlags(.{ .renderer_has_textures = true, .renderer_has_vtx_offset = true });
         } else {
             // Change Context
@@ -111,7 +114,7 @@ pub const UiSys = struct {
 
     fn drawSimpleWindowUi(window: *const Window) void {
         var buf: [32]u8 = undefined;
-        const panelName = std.fmt.bufPrintZ(&buf, "Window (ID {d})", .{window.id.val()}) catch "";
+        const panelName = std.mem.printSentinel(&buf, "Window (ID {d})", .{window.id.val()}, 0) catch "";
         if (zgui.begin(panelName, .{ .flags = .{ .no_background = true } })) {
             zgui.text("This UI controls OS window {d}", .{window.id.val()});
             if (zgui.button("Settings2", .{})) {
@@ -142,7 +145,7 @@ pub const UiSys = struct {
         flags.no_background = true; // Opened Tab has no Background
 
         var buf: [32]u8 = undefined;
-        const panelName = std.fmt.bufPrintZ(&buf, "Window (ID {d})", .{window.id.val()}) catch "";
+        const panelName = std.mem.printSentinel(&buf, "Window (ID {d})", .{window.id.val()}, 0) catch "";
 
         // const style = zgui.getStyle();
         // const activeColor = style.colors[@intFromEnum(zgui.StyleCol.title_bg)];
@@ -296,7 +299,7 @@ pub const UiSys = struct {
 
         for (ui.contexts.getItems()) |ctx| {
             ig.igui_set_current_context(@ptrCast(ctx));
-            zgui.backend.deinit();
+            ImGui_ImplSDL3_Shutdown();
             ig.igui_destroy_context(@ptrCast(ctx));
         }
         ui.contexts.clear();

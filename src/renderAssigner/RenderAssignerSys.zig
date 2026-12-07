@@ -591,7 +591,7 @@ pub const RenderAssignerSys = struct {
 
                     self.bufUpdates.upsert(bufPassId, updateBuffer);
                 },
-                .updateBufferSegment => |_| {
+                .updateBufferSegment => {
                     return error.UpdateBufferSegmentIncorrectlyImplemented;
                 },
                 .updateTexture => |updateTexture| {

@@ -12,12 +12,13 @@ const InputSys = @import("../input/InputSys.zig").InputSys;
 const WindowData = @import("WindowData.zig").WindowData;
 const Window = @import("../window/Window.zig").Window;
 const UiData = @import("../ui/UiData.zig").UiData;
-const ig = @cImport(@cInclude("imgui_ctx.h"));
 const sdl = @import("../.modules/sdl.zig").c;
 const vk = @import("../.modules/vk.zig").c;
-const zgui = @import("zgui");
 const std = @import("std");
+const ig = @import("c");
 const SDL_KEY_MAX = @import("../input/InputData.zig").InputData.SDL_KEY_MAX;
+
+extern fn ImGui_ImplSDL3_ProcessEvent(event: *const anyopaque) bool;
 
 pub const WindowSys = struct {
     pub fn init(self: *WindowData) !void {
@@ -171,7 +172,7 @@ pub const WindowSys = struct {
 
         const ctx = uiData.contexts.getByKey(targetId);
         ig.igui_set_current_context(@ptrCast(ctx));
-        _ = zgui.backend.processEvent(event);
+        _ = ImGui_ImplSDL3_ProcessEvent(event);
     }
 
     fn getEventWindowId(event: *sdl.SDL_Event) u32 {
@@ -246,7 +247,7 @@ pub const WindowSys = struct {
                 const newExtent = window.getPixelExtent();
                 if (window.extent.height == newExtent.height and window.extent.width == newExtent.width) return;
                 if (window.state != .active or window.extent.width == 0 or window.extent.height == 0) return;
-                
+
                 window.extent = newExtent;
                 window.setState(.needUpdate);
             },

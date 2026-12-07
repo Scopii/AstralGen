@@ -98,7 +98,7 @@ pub const RenderCompilerSys = struct {
                     .clearTexture => |*clearTex| std.debug.print("- {}. ClearTexture: TexId {}\n", .{ index, clearTex.val() }),
 
                     // OTHER COMMANDS IN STREAM
-                    inline else => |_, tag| std.debug.print("- {}. {s}\n", .{ index, @tagName(tag) }),
+                    else => |_, tag| std.debug.print("- {}. {s}\n", .{ index, @tagName(tag) }),
                 }
             }
             std.debug.print("\n", .{});

@@ -588,7 +588,7 @@ pub const Cmd = struct {
             vk.VK_SHADER_STAGE_TASK_BIT_EXT,
             vk.VK_SHADER_STAGE_MESH_BIT_EXT,
         };
-        var handles: [allStages.len]vk.VkShaderEXT = .{null} ** 5;
+        var handles: [allStages.len]vk.VkShaderEXT = @splat(null);
 
         for (shaders) |shader| {
             const activeStageBit = vhF.getShaderBit(shader.stage);

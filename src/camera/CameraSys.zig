@@ -195,7 +195,7 @@ pub const CameraSys = struct {
         for (pts, &corners) |p, *corn| corn.* = .{ p[0], p[1], p[2], 1.0 };
 
         return .{
-            .viewProj = viewProj,
+            .viewProj = .{ viewProj[0], viewProj[1], viewProj[2], viewProj[3] },
             .camPosAndFov = .{ transform.pos[0], transform.pos[1], transform.pos[2], cam.fov },
             .camDirAndAspectRatio = .{ forward[0], forward[1], forward[2], cam.aspectRatio },
             .frustumCorners = corners,

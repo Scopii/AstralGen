@@ -4,14 +4,14 @@ const std = @import("std");
 pub const TimeUnit = enum { seconds, milli, micro, nano };
 
 pub const TimeSys = struct {
-    pub fn init(timeState: *TimeData) void {
-        const curTime = std.time.nanoTimestamp();
+    pub fn init(timeState: *TimeData, io: std.Io) void {
+        const curTime = std.Io.Timestamp.now(io, .awake).nanoseconds;
         timeState.startup = curTime;
         timeState.lastTime = curTime;
     }
 
-    pub fn update(timeState: *TimeData) void {
-        const newtime = std.time.nanoTimestamp();
+    pub fn update(timeState: *TimeData, io: std.Io) void {
+        const newtime = std.Io.Timestamp.now(io, .awake).nanoseconds;
         timeState.deltaTime = newtime - timeState.lastTime;
         timeState.lastTime = newtime;
         timeState.runtime = timeState.lastTime - timeState.startup;

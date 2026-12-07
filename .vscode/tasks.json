@@ -4,7 +4,7 @@
         {
             "label": "Build and Run Zig",
             "type": "shell",
-            "command": "zig build run --prominent-compile-errors",
+            "command": "zig build run --error-style minimal",
             "group": {
                 "kind": "build",
                 "isDefault": true
@@ -22,7 +22,7 @@
         {
             "label": "Compile Errors only",
             "type": "shell",
-            "command": "zig build check --watch --prominent-compile-errors",
+            "command": "zig build check --watch --error-style minimal_clear",
             "group": {
                 "kind": "build",
                 "isDefault": true

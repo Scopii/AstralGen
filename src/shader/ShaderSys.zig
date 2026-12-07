@@ -12,14 +12,19 @@ const Allocator = std.mem.Allocator;
 const std = @import("std");
 
 pub const ShaderSys = struct {
-    pub fn init(self: *ShaderData, alloc: Allocator) !void {
+    pub fn init(self: *ShaderData, alloc: Allocator, io: std.Io) !void {
         // Assign paths
-        const root = try resolveProjectRoot(alloc, sc.ROOT_PATH);
+        const root = try resolveProjectRoot(alloc, io, sc.ROOT_PATH);
         std.debug.print("Root Path {s}\n", .{root});
         const shaderPath = try joinPath(alloc, root, sc.SHADER_PATH);
         std.debug.print("Shader Path {s}\n", .{shaderPath});
         const shaderOutputPath = try joinPath(alloc, root, sc.SPRV_PATH);
         std.debug.print("Shader Output Path {s}\n", .{shaderOutputPath});
+        
+        std.Io.Dir.cwd().createDirPath(io, shaderOutputPath) catch |err| switch (err) {
+            error.PathAlreadyExists => {},
+            else => return err,
+        };
 
         self.rootPath = root;
         self.shaderPath = shaderPath;
@@ -53,6 +58,7 @@ pub const ShaderSys = struct {
         renderCompiler: *const RenderCompilerData,
         rendererQueue: *RendererQueue,
         memoryMan: *MemoryManager,
+        io: std.Io,
     ) !void {
         const alloc = memoryMan.getAllocator();
 
@@ -66,7 +72,7 @@ pub const ShaderSys = struct {
                     const shaderOutputPath = try joinPath(alloc, self.shaderOutputPath, shaderDef.spvFile);
                     defer alloc.free(shaderOutputPath);
 
-                    if (try pathExists(shaderOutputPath) == false) {
+                    if (try pathExists(io, shaderOutputPath) == false) {
                         self.shadersToCompile.upsert(shaderId, shaderDef);
                         continue;
                     }
@@ -83,7 +89,7 @@ pub const ShaderSys = struct {
                 if (sc.SHADER_HOTLOAD == true and self.shadersToCompile.isKeyUsed(shaderId) == false) {
                     const filePath = try joinPath(alloc, self.shaderPath, shaderDef.shaderFilePath);
                     defer alloc.free(filePath);
-                    const newTimeStamp = try getFileTimeStamp(filePath);
+                    const newTimeStamp = try getFileTimeStamp(io, filePath);
 
                     // Update Timestamp
                     if (self.shaderTimeStamps.getPtrByKeySave(shaderId)) |timeStamp| {
@@ -98,7 +104,7 @@ pub const ShaderSys = struct {
         }
 
         // Compile Shaders in Parallel
-        compileShadersParallel(alloc, self.shaderPath, self.shaderOutputPath, self.shadersToCompile.getConstItems()) catch |err| {
+        compileShadersParallel(alloc, io, self.shaderPath, self.shaderOutputPath, self.shadersToCompile.getConstItems()) catch |err| {
             std.debug.print("Tried updating Shader but compilation failed {}\n", .{err});
             return error.CouldNotCompileShaders;
         };
@@ -111,7 +117,7 @@ pub const ShaderSys = struct {
                 // Load Data
                 const shaderOutputPath = try joinPath(alloc, self.shaderOutputPath, shaderDef.spvFile);
                 defer alloc.free(shaderOutputPath);
-                const newData = try loadShader(alloc, shaderOutputPath);
+                const newData = try loadShader(alloc, io, shaderOutputPath);
 
                 // Update Data
                 if (self.shaderData.isKeyUsed(shaderId) == true) {
@@ -132,31 +138,31 @@ pub const ShaderSys = struct {
     }
 };
 
-fn pathExists(path: []const u8) !bool {
-    std.fs.cwd().access(path, .{}) catch |err| switch (err) {
+fn pathExists(io: std.Io, path: []const u8) !bool {
+    std.Io.Dir.cwd().access(io, path, .{}) catch |err| switch (err) {
         error.FileNotFound => return false,
         else => return err,
     };
     return true;
 }
 
-fn loadShader(alloc: Allocator, spvPath: []const u8) !AlignedShaderData {
-    const file = try std.fs.cwd().openFile(spvPath, .{});
-    defer file.close();
+fn loadShader(alloc: Allocator, io: std.Io, spvPath: []const u8) !AlignedShaderData {
+    const file = try std.Io.Dir.cwd().openFile(io, spvPath, .{});
+    defer file.close(io);
 
-    const size = try file.getEndPos();
+    const size: usize = std.math.cast(usize, try file.length(io)) orelse return error.FileTooBig;
     const wordCount = std.math.divCeil(usize, size, 4) catch unreachable;
     const words = try alloc.alloc(u32, wordCount);
     errdefer alloc.free(words);
 
     const bytes = std.mem.sliceAsBytes(words);
-    _ = try file.readAll(bytes[0..size]);
+    _ = try file.readPositionalAll(io, bytes[0..size], 0);
 
     return bytes[0..size];
 }
 
-pub fn resolveProjectRoot(alloc: Allocator, relativePath: []const u8) ![]u8 {
-    const exeDir = try std.fs.selfExeDirPathAlloc(alloc);
+pub fn resolveProjectRoot(alloc: Allocator, io: std.Io, relativePath: []const u8) ![]u8 {
+    const exeDir = try std.process.executableDirPathAlloc(io, alloc);
     defer alloc.free(exeDir);
     return std.fs.path.resolve(alloc, &.{ exeDir, relativePath });
 }
@@ -165,19 +171,18 @@ pub fn joinPath(alloc: Allocator, path1: []const u8, path2: []const u8) ![]u8 {
     return std.fs.path.join(alloc, &[_][]const u8{ path1, path2 });
 }
 
-pub fn getFileTimeStamp(src: []const u8) !i128 {
-    const cwd = std.fs.cwd();
-    const stat = try cwd.statFile(src);
-    return stat.mtime; // return / 1_000_000 nanoseconds -> milliseconds
+pub fn getFileTimeStamp(io: std.Io, src: []const u8) !i128 {
+    const stat = try std.Io.Dir.cwd().statFile(io, src, .{});
+    return stat.mtime.nanoseconds;
 }
 
-fn threadCompile(src: []const u8, dst: []const u8, stage: vkE.ShaderStage, includePath: []const u8, failedBool: *std.atomic.Value(bool)) void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){}; // Thread Save
+fn threadCompile(io: std.Io, src: []const u8, dst: []const u8, stage: vkE.ShaderStage, includePath: []const u8, failedBool: *std.atomic.Value(bool)) void {
+    var gpa = std.heap.DebugAllocator(.{}).init; // Thread Safe
     defer _ = gpa.deinit();
     const alloc = gpa.allocator();
 
     //transpileSlang(alloc, src, dst, "hlsl")
-    compileShader(alloc, src, dst, stage, includePath) catch {
+    compileShader(alloc, io, src, dst, stage, includePath) catch {
         failedBool.store(true, .release);
     };
 
@@ -185,7 +190,7 @@ fn threadCompile(src: []const u8, dst: []const u8, stage: vkE.ShaderStage, inclu
     std.heap.page_allocator.free(dst);
 }
 
-pub fn compileShadersParallel(alloc: std.mem.Allocator, absShaderPath: []const u8, absShaderOutputPath: []const u8, shaders: []const ShaderDef) !void {
+pub fn compileShadersParallel(alloc: std.mem.Allocator, io: std.Io, absShaderPath: []const u8, absShaderOutputPath: []const u8, shaders: []const ShaderDef) !void {
     var failed = std.atomic.Value(bool).init(false);
 
     var threads = try std.array_list.Managed(std.Thread).initCapacity(alloc, shaders.len);
@@ -194,7 +199,7 @@ pub fn compileShadersParallel(alloc: std.mem.Allocator, absShaderPath: []const u
     for (shaders) |shader| {
         const src = try joinPath(std.heap.page_allocator, absShaderPath, shader.shaderFilePath);
         const dst = try joinPath(std.heap.page_allocator, absShaderOutputPath, shader.spvFile);
-        const t = try std.Thread.spawn(.{}, threadCompile, .{ src, dst, shader.typ, absShaderPath, &failed });
+        const t = try std.Thread.spawn(.{}, threadCompile, .{ io, src, dst, shader.typ, absShaderPath, &failed });
         try threads.append(t);
     }
     for (threads.items) |thread| thread.join();
@@ -202,27 +207,28 @@ pub fn compileShadersParallel(alloc: std.mem.Allocator, absShaderPath: []const u
     if (failed.load(.seq_cst)) return error.ShaderCompilationFailed;
 }
 
-fn compileShader(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage, includePath: []const u8) !void {
+fn compileShader(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage, includePath: []const u8) !void {
     var shaderFormat: u8 = 0;
     if (std.mem.endsWith(u8, srcPath, ".hlsl")) shaderFormat = 1;
     if (std.mem.endsWith(u8, srcPath, ".glsl")) shaderFormat = 2;
     if (std.mem.endsWith(u8, srcPath, ".slang")) shaderFormat = 3;
 
-    const timeBefore = std.time.milliTimestamp();
+    const timeBefore = std.Io.Timestamp.now(io, .awake).nanoseconds;
 
     switch (shaderFormat) {
-        1 => try compileHLSL(alloc, srcPath, spvPath, stage),
-        2 => try compileGLSL(alloc, srcPath, spvPath, stage),
-        3 => try compileSLANG(alloc, srcPath, spvPath, stage, includePath),
+        1 => try compileHLSL(alloc, io, srcPath, spvPath, stage),
+        2 => try compileGLSL(alloc, io, srcPath, spvPath, stage),
+        3 => try compileSLANG(alloc, io, srcPath, spvPath, stage, includePath),
         else => {
             std.debug.print("Could not find Shader Format for {s}!\n", .{srcPath});
             return error.ShaderCompilationFailed;
         },
     }
-    std.debug.print("[{d}ms] Compiled {s} -> {s}\n", .{ std.time.milliTimestamp() - timeBefore, srcPath, spvPath });
+    const elapsedMs = @divTrunc(std.Io.Timestamp.now(io, .awake).nanoseconds - timeBefore, std.time.ns_per_ms);
+    std.debug.print("[{d}ms] Compiled {s} -> {s}\n", .{ elapsedMs, srcPath, spvPath });
 }
 
-fn compileGLSL(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage) !void {
+fn compileGLSL(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage) !void {
     var stageString: []const u8 = "compute";
     if (stage == .vert) stageString = "vertex";
     if (stage == .frag) stageString = "fragment";
@@ -232,8 +238,7 @@ fn compileGLSL(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage
     const stageFlag = try std.fmt.allocPrint(alloc, "-fshader-stage={s}", .{stageString});
     defer alloc.free(stageFlag);
 
-    const result = std.process.Child.run(.{
-        .allocator = alloc,
+    const result = std.process.run(alloc, io, .{
         .argv = &[_][]const u8{ "glslc", "--target-env=vulkan1.3", stageFlag, srcPath, "-o", spvPath },
     }) catch |err| {
         std.debug.print("Failed to run GLSLC: {}\n", .{err});
@@ -242,21 +247,20 @@ fn compileGLSL(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage
     defer alloc.free(result.stdout);
     defer alloc.free(result.stderr);
 
-    if (result.term != .Exited or result.term.Exited != 0) {
+    if (result.term != .exited or result.term.exited != 0) {
         std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
         return error.ShaderCompilationFailed;
     }
 }
 
-fn compileSLANG(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage, includePath: []const u8) !void {
+fn compileSLANG(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage, includePath: []const u8) !void {
     var stageString: []const u8 = "compute";
     if (stage == .vert) stageString = "vertex";
     if (stage == .frag) stageString = "fragment";
     if (stage == .meshWithTask or stage == .meshNoTask) stageString = "mesh";
     if (stage == .task) stageString = "task";
 
-    const result = std.process.Child.run(.{
-        .allocator = alloc,
+    const result = std.process.run(alloc, io, .{
         .argv = &[_][]const u8{
             "slangc",
             srcPath,
@@ -283,7 +287,7 @@ fn compileSLANG(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stag
     defer alloc.free(result.stdout);
     defer alloc.free(result.stderr);
 
-    if (result.term != .Exited or result.term.Exited != 0) {
+    if (result.term != .exited or result.term.exited != 0) {
         std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
         return error.ShaderCompilationFailed;
     }
@@ -307,15 +311,14 @@ fn compileSLANG(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stag
 //     }
 // }
 
-fn compileHLSL(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage) !void {
+fn compileHLSL(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage) !void {
     var profile: []const u8 = "cs_6_6"; // default compute
     if (stage == .vert) profile = "vs_6_6";
     if (stage == .frag) profile = "ps_6_6";
     if (stage == .meshWithTask or stage == .meshNoTask) profile = "ms_6_6";
     if (stage == .task) profile = "as_6_6";
 
-    const result = std.process.Child.run(.{
-        .allocator = alloc,
+    const result = std.process.run(alloc, io, .{
         .argv = &[_][]const u8{
             "dxc",
             "-spirv", // Output SPIR-V
@@ -331,7 +334,7 @@ fn compileHLSL(alloc: Allocator, srcPath: []const u8, spvPath: []const u8, stage
     defer alloc.free(result.stdout);
     defer alloc.free(result.stderr);
 
-    if (result.term != .Exited or result.term.Exited != 0) {
+    if (result.term != .exited or result.term.exited != 0) {
         std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
         return error.ShaderCompilationFailed;
     }

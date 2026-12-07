@@ -75,7 +75,7 @@ pub const Scheduler = struct {
         }
     }
 
-    pub fn waitForGPU(self: *Scheduler) !void {
+    pub fn waitForGPU(self: *Scheduler, io: std.Io) !void {
         const gpi = self.gpi;
         if (self.totalFrames < self.maxInFlight) return;
         const waitVal = self.totalFrames - self.maxInFlight + 1;
@@ -88,10 +88,10 @@ pub const Scheduler = struct {
             return;
         }
 
-        const before = if (rc.CPU_PROFILING == true) std.time.microTimestamp() else 0;
+        const before = if (rc.CPU_PROFILING == true) std.Io.Timestamp.now(io, .awake).nanoseconds else 0;
         try vhF.waitForTimeline(gpi, self.cpuSyncTimeline, waitVal, 1_000_000_000); // Only wait if GPU is behind
-        const after = if (rc.CPU_PROFILING == true) std.time.microTimestamp() else 0;
-        if (rc.CPU_PROFILING == true) std.debug.print("Cpu Waiting {d:.3} ms for Frame {}\n", .{ @as(f64, @floatFromInt(after - before)) * 0.001, waitVal });
+        const after = if (rc.CPU_PROFILING == true) std.Io.Timestamp.now(io, .awake).nanoseconds else 0;
+        if (rc.CPU_PROFILING == true) std.debug.print("Cpu Waiting {d:.3} ms for Frame {}\n", .{ @as(f64, @floatFromInt(after - before)) * 0.000_001, waitVal });
     }
 
     pub fn getBackpressure(self: *Scheduler) !u64 {

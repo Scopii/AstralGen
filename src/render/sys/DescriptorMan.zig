@@ -218,18 +218,18 @@ pub const DescriptorMan = struct {
         };
     }
 
-    pub fn updateDescriptors(self: *DescriptorMan, gpi: vk.VkDevice, flightId: u8) !void {
+    pub fn updateDescriptors(self: *DescriptorMan, gpi: vk.VkDevice, flightId: u8, io: std.Io) !void {
         const count = self.bufUpdates.getLen() + self.texUpdates.getLen();
         if (count == 0) return;
 
-        const start = if (rc.DESCRIPTOR_DEBUG == true) std.time.microTimestamp() else 0;
+        const start = if (rc.DESCRIPTOR_DEBUG == true) std.Io.Timestamp.now(io, .awake).nanoseconds else 0;
         try vhF.check(vkFn.vkWriteResourceDescriptorsEXT.?(gpi, count, &self.descInfos, &self.hostRanges), "Failed to write Descriptor");
 
         self.bufUpdates.clear();
         self.texUpdates.clear();
 
         if (rc.DESCRIPTOR_DEBUG == true and count > 0) {
-            const time = @as(f64, @floatFromInt(std.time.microTimestamp() - start)) / 1_000.0;
+            const time = @as(f64, @floatFromInt(std.Io.Timestamp.now(io, .awake).nanoseconds - start)) / 1_000_000.0;
             std.debug.print("Descriptors updated ({}) (flightId {}) {d:.3} ms\n", .{ count, flightId, time });
         }
     }

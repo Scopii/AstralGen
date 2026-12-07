@@ -112,7 +112,7 @@ pub const OptimizerSys = struct {
                         }
                     }
                 },
-                .compositeIndex => |_| {},
+                .compositeIndex => {},
             }
 
             const castedBornBytes: i64 = @intCast(bornBytes);

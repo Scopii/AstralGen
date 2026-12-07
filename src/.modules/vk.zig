@@ -1,4 +1,4 @@
-pub const c = @import("c").c;
+pub const c = @import("c");
 // Re-export C types
 pub const vkFn = struct {
     pub const VK_PIPELINE_LAYOUT_NULL_HANDLE: c.VkPipelineLayout = null;

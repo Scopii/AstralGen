@@ -26,6 +26,7 @@ const Allocator = std.mem.Allocator;
 pub const Renderer = struct {
     alloc: Allocator,
     arenaAlloc: Allocator,
+    io: std.Io,
     context: Context,
     resMan: ResourceMan,
     cmdRecorder: CmdRecorder,
@@ -33,7 +34,7 @@ pub const Renderer = struct {
     swapMan: SwapchainMan,
     scheduler: Scheduler,
 
-    pub fn init(memoryMan: *MemoryManager) !Renderer {
+    pub fn init(memoryMan: *MemoryManager, io: std.Io) !Renderer {
         const alloc = memoryMan.getAllocator();
         const context = try Context.init(alloc);
         const resMan = try ResourceMan.init(alloc, &context);
@@ -41,6 +42,7 @@ pub const Renderer = struct {
         return .{
             .alloc = alloc,
             .arenaAlloc = memoryMan.getGlobalArena(),
+            .io = io,
             .context = context,
             .resMan = resMan,
             .cmdRecorder = try CmdRecorder.init(alloc, &context),
@@ -100,14 +102,14 @@ pub const Renderer = struct {
     }
 
     pub fn waitForGpu(self: *Renderer) !void {
-        try self.scheduler.waitForGPU();
+        try self.scheduler.waitForGPU(self.io);
     }
 
     pub fn draw(self: *Renderer, renderNodes: RenderNodeRing, pushData: []const u8, activeWindows: []const WindowId, rendererOutQueue: *RendererOutQueue) !void {
         const flightId = try self.scheduler.beginFrame();
-        try self.resMan.update(flightId, self.scheduler.totalFrames);
+        try self.resMan.update(flightId, self.scheduler.totalFrames, self.io);
 
-        const needsGpuIdle = try self.swapMan.updateTargets(flightId, activeWindows);
+        const needsGpuIdle = try self.swapMan.updateTargets(flightId, activeWindows, self.io);
         if (needsGpuIdle) {
             _ = vk.vkDeviceWaitIdle(self.context.gpi);
             try self.swapMan.updateMissingTargets(flightId, activeWindows);

@@ -32,7 +32,7 @@ pub const CmdState = struct {
     shaderIds: FixedList(ShaderId, 3) = .{},
     //
     pushDataLen: u32 = 0,
-    pushData: [128]u8 = .{0} ** 128,
+    pushData: [128]u8 = @splat(0),
     //
     renderState: RenderState = .{},
     //
@@ -422,7 +422,7 @@ pub const CmdRecorder = struct {
                         cmd.setVertexInput(bindingDescs[0..self.state.vertexBuffers.len], attrDescs[0..self.state.vertexAttributes.len]);
 
                         var bufHandles: [4]vk.VkBuffer = undefined;
-                        var bufOffsets: [4]vk.VkDeviceSize = .{0} ** 4;
+                        var bufOffsets: [4]vk.VkDeviceSize = @splat(0);
 
                         for (self.state.vertexBuffers.constSlice(), 0..) |vbUse, i| {
                             bufHandles[i] = (try resMan.getBuf(vbUse.buf)).handle;

@@ -26,7 +26,7 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         const Self = @This();
         len: indexType = 0,
 
-        keys: [keyRange]smallKeyType = .{sentinel} ** keyRange,
+        keys: [keyRange]smallKeyType = @splat(sentinel),
         items: [capacity]ItemType = undefined,
 
         inline fn toRaw(key: keyType) RawKey {
@@ -87,7 +87,7 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         }
 
         pub fn append(self: *Self, item: ItemType) void {
-            std.debug.assert(self.slotMap.getLen() < capacity);
+            std.debug.assert(self.len < capacity);
             self.items[self.len] = item;
             self.len += 1;
         }

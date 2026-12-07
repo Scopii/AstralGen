@@ -39,13 +39,13 @@ pub const SwapchainMan = struct {
         }
     }
 
-    pub fn updateTargets(self: *SwapchainMan, flightId: u8, activeWindows: []const WindowId) !bool {
+    pub fn updateTargets(self: *SwapchainMan, flightId: u8, activeWindows: []const WindowId, io: std.Io) !bool {
         self.targetIndices.clear();
 
         var needsWaitDeviceIdle = false;
 
         for (activeWindows) |windowId| {
-            const start = if (rc.SWAPCHAIN_PROFILING == true) std.time.microTimestamp() else 0;
+            const start = if (rc.SWAPCHAIN_PROFILING == true) std.Io.Timestamp.now(io, .awake).nanoseconds else 0;
 
             const swapchain = self.swapchains.getPtrByKey(windowId);
 
@@ -75,8 +75,8 @@ pub const SwapchainMan = struct {
             }
 
             if (rc.SWAPCHAIN_PROFILING == true) {
-                const end = std.time.microTimestamp();
-                std.debug.print("Swapchain (ID {}) Acquire {d:.3} ms\n", .{ windowId.val(), @as(f64, @floatFromInt(end - start)) / 1_000.0 });
+                const end = std.Io.Timestamp.now(io, .awake).nanoseconds;
+                std.debug.print("Swapchain (ID {}) Acquire {d:.3} ms\n", .{ windowId.val(), @as(f64, @floatFromInt(end - start)) / 1_000_000.0 });
             }
         }
 
