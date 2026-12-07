@@ -77,7 +77,7 @@ pub const App = struct {
             std.debug.print("Err {}\n", .{err});
             return error.ShaderCompilerFailed;
         };
-        errdefer ShaderSys.deinit(&data.shader, memoryMan.getAllocator());
+        errdefer ShaderSys.deinit(&data.shader, memoryMan.getAllocator(), io);
 
         var renderer = Renderer.init(memoryMan, io) catch |err| {
             WindowSys.showErrorBox("Astral App Error", "Renderer could not launch");
@@ -99,7 +99,7 @@ pub const App = struct {
         UiSys.deinit(&self.data.ui);
         RenderRegistrySys.deinit(&self.data.renderRegistry, self.memoryMan.getAllocator());
         self.renderer.deinit();
-        ShaderSys.deinit(&self.data.shader, self.memoryMan.getAllocator());
+        ShaderSys.deinit(&self.data.shader, self.memoryMan.getAllocator(), self.io);
         WindowSys.deinit(&self.data.window);
     }
 

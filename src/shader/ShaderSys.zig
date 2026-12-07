@@ -3,6 +3,8 @@ const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").R
 const RendererQueue = @import("../render/RendererQueue.zig").RendererQueue;
 const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
 const AlignedShaderData = @import("ShaderData.zig").AlignedShaderData;
+const CompileResult = @import("ShaderData.zig").CompileResult;
+const ShaderId = @import("../.configs/idConfig.zig").ShaderId;
 const ShaderQueue = @import("ShaderQueue.zig").ShaderQueue;
 const ShaderData = @import("ShaderData.zig").ShaderData;
 const ShaderDef = @import("ShaderDef.zig").ShaderDef;
@@ -11,43 +13,66 @@ const vkE = @import("../render/help/Enums.zig");
 const Allocator = std.mem.Allocator;
 const std = @import("std");
 
+const SPIRV_MAGIC: u32 = 0x07230203;
+
 pub const ShaderSys = struct {
     pub fn init(self: *ShaderData, alloc: Allocator, io: std.Io) !void {
         // Assign paths
         const root = try resolveProjectRoot(alloc, io, sc.ROOT_PATH);
+        defer alloc.free(root);
         std.debug.print("Root Path {s}\n", .{root});
-        const shaderPath = try joinPath(alloc, root, sc.SHADER_PATH);
-        std.debug.print("Shader Path {s}\n", .{shaderPath});
-        const shaderOutputPath = try joinPath(alloc, root, sc.SPRV_PATH);
-        std.debug.print("Shader Output Path {s}\n", .{shaderOutputPath});
-        
-        std.Io.Dir.cwd().createDirPath(io, shaderOutputPath) catch |err| switch (err) {
-            error.PathAlreadyExists => {},
-            else => return err,
-        };
 
-        self.rootPath = root;
+        const shaderPath = try joinPath(alloc, root, sc.SHADER_PATH);
+        errdefer alloc.free(shaderPath);
+        std.debug.print("Shader Path {s}\n", .{shaderPath});
+
+        const shaderOutputPath = try joinPath(alloc, root, sc.SPRV_PATH);
+        errdefer alloc.free(shaderOutputPath);
+        std.debug.print("Shader Output Path {s}\n", .{shaderOutputPath});
+
+        const shaderDir = try std.Io.Dir.cwd().openDir(io, shaderPath, .{});
+        errdefer shaderDir.close(io);
+
+        const shaderOutputDir = try std.Io.Dir.cwd().createDirPathOpen(io, shaderOutputPath, .{});
+        errdefer shaderOutputDir.close(io);
+
+        const completedBuf = try alloc.alloc(CompileResult, sc.SHADER_MAX);
+        errdefer alloc.free(completedBuf);
+
         self.shaderPath = shaderPath;
         self.shaderOutputPath = shaderOutputPath;
+        self.shaderDir = shaderDir;
+        self.shaderOutputDir = shaderOutputDir;
+        self.completedBuf = completedBuf;
+        self.completedQueue = .init(completedBuf);
     }
 
-    pub fn deinit(self: *const ShaderData, alloc: Allocator) void {
-        alloc.free(self.rootPath);
-        alloc.free(self.shaderPath);
-        alloc.free(self.shaderOutputPath);
+    pub fn deinit(self: *ShaderData, alloc: Allocator, io: std.Io) void {
+        if (self.completedBuf.len > 0) self.completedQueue.close(io);
+        self.compileGroup.cancel(io);
+        if (self.completedBuf.len > 0) alloc.free(self.completedBuf);
+        self.completedBuf = &.{};
+
+        if (self.shaderDir) |dir| dir.close(io);
+        if (self.shaderOutputDir) |dir| dir.close(io);
+        self.shaderDir = null;
+        self.shaderOutputDir = null;
+
+        if (self.shaderPath.len > 0) alloc.free(self.shaderPath);
+        if (self.shaderOutputPath.len > 0) alloc.free(self.shaderOutputPath);
         for (self.shaderData.getConstItems()) |allocatedData| alloc.free(allocatedData);
     }
 
     pub fn compile(self: *ShaderData, renderRegistry: *const RenderRegistryData, shaderName: []const u8) !void {
         const shaderId = try renderRegistry.getShaderId(shaderName);
         const shaderDef = try renderRegistry.getShaderDefinition(shaderId);
-        self.shadersToCompile.upsert(shaderId, shaderDef);
+        self.shadersToCompile.upsert(shaderId, .{ .shaderId = shaderId, .shaderDef = shaderDef });
     }
 
     pub fn compileAll(self: *ShaderData, renderRegistry: *const RenderRegistryData) void {
         for (renderRegistry.shaderDefs.getConstItems(), 0..) |shaderDef, index| {
             const shaderId = renderRegistry.shaderDefs.getKeyByIndex(@intCast(index));
-            self.shadersToCompile.upsert(shaderId, shaderDef);
+            self.shadersToCompile.upsert(shaderId, .{ .shaderId = shaderId, .shaderDef = shaderDef });
         }
     }
 
@@ -61,6 +86,11 @@ pub const ShaderSys = struct {
         io: std.Io,
     ) !void {
         const alloc = memoryMan.getAllocator();
+        const shaderDir = self.shaderDir.?;
+        const shaderOutputDir = self.shaderOutputDir.?;
+
+        // Drain completed background hot-reloads without blocking the frame loop
+        try drainCompleted(self, alloc, shaderOutputDir, rendererQueue, io);
 
         if (sc.SHADER_ENSURE_FILE or sc.SHADER_COMPILE_FIRST_USE or sc.SHADER_HOTLOAD) {
             // Iterate Used Shaders
@@ -68,12 +98,9 @@ pub const ShaderSys = struct {
                 const shaderDef = try renderRegistry.getShaderDefinition(shaderId);
 
                 // Force Compilation on missing File
-                if (sc.SHADER_ENSURE_FILE == true) {
-                    const shaderOutputPath = try joinPath(alloc, self.shaderOutputPath, shaderDef.spvFile);
-                    defer alloc.free(shaderOutputPath);
-
-                    if (try pathExists(io, shaderOutputPath) == false) {
-                        self.shadersToCompile.upsert(shaderId, shaderDef);
+                if (sc.SHADER_ENSURE_FILE == true and self.shaders.isKeyUsed(shaderId) == false) {
+                    if (try pathExists(shaderOutputDir, io, shaderDef.spvFile) == false) {
+                        self.shadersToCompile.upsert(shaderId, .{ .shaderId = shaderId, .shaderDef = shaderDef });
                         continue;
                     }
                 }
@@ -81,56 +108,61 @@ pub const ShaderSys = struct {
                 // Compile Shaders on first Use
                 if (sc.SHADER_COMPILE_FIRST_USE == true and self.shadersToCompile.isKeyUsed(shaderId) == false) {
                     if (self.shaders.isKeyUsed(shaderId) == false) {
-                        self.shadersToCompile.upsert(shaderId, shaderDef);
+                        self.shadersToCompile.upsert(shaderId, .{ .shaderId = shaderId, .shaderDef = shaderDef });
                     }
                 }
 
-                // Hotload
-                if (sc.SHADER_HOTLOAD == true and self.shadersToCompile.isKeyUsed(shaderId) == false) {
-                    const filePath = try joinPath(alloc, self.shaderPath, shaderDef.shaderFilePath);
-                    defer alloc.free(filePath);
-                    const newTimeStamp = try getFileTimeStamp(io, filePath);
+                // Hotload (skip while already compiling so rapid saves wait cleanly and re-trigger after)
+                if (sc.SHADER_HOTLOAD == true and self.shadersToCompile.isKeyUsed(shaderId) == false and !self.shadersInFlight[shaderId.val()]) {
+                    const stat = shaderDir.statFile(io, shaderDef.shaderFilePath, .{}) catch |err| {
+                        // Ignore transient save/rename errors on already-loaded shaders
+                        if (self.shaders.isKeyUsed(shaderId)) continue;
+                        return err;
+                    };
+                    const newTimeStamp = stat.mtime;
 
                     // Update Timestamp
                     if (self.shaderTimeStamps.getPtrByKeySave(shaderId)) |timeStamp| {
-                        if (timeStamp.* < newTimeStamp) {
+                        if (timeStamp.nanoseconds < newTimeStamp.nanoseconds) {
                             timeStamp.* = newTimeStamp;
-                            self.shadersToCompile.upsert(shaderId, shaderDef);
+                            self.shadersToCompile.upsert(shaderId, .{ .shaderId = shaderId, .shaderDef = shaderDef });
                         }
+                    } else {
+                        self.shaderTimeStamps.upsert(shaderId, newTimeStamp);
                     }
-                    self.shaderTimeStamps.upsert(shaderId, newTimeStamp);
                 }
             }
         }
 
-        // Compile Shaders in Parallel
-        compileShadersParallel(alloc, io, self.shaderPath, self.shaderOutputPath, self.shadersToCompile.getConstItems()) catch |err| {
-            std.debug.print("Tried updating Shader but compilation failed {}\n", .{err});
-            return error.CouldNotCompileShaders;
-        };
+        // Compile Shaders in Parallel:
+        // - Unloaded shaders block via a local fork-join Group (startup / first use).
+        // - Already-loaded shaders hot-reload asynchronously via compileGroup + completedQueue.
+        var blockingGroup: std.Io.Group = .init;
+        defer blockingGroup.cancel(io);
+        var blockingFailed: std.atomic.Value(bool) = .init(false);
+
+        for (self.shadersToCompile.getConstItems()) |job| {
+            if (self.shaders.isKeyUsed(job.shaderId)) {
+                if (self.shadersInFlight[job.shaderId.val()]) continue;
+                self.shadersInFlight[job.shaderId.val()] = true;
+
+                const args = .{ alloc, io, self.shaderPath, self.shaderOutputPath, job.shaderId, job.shaderDef, &self.completedQueue };
+                self.compileGroup.concurrent(io, hotloadTask, args) catch |err| switch (err) {
+                    error.ConcurrencyUnavailable => self.compileGroup.async(io, hotloadTask, args),
+                };
+            } else {
+                blockingGroup.async(io, compileTask, .{ alloc, io, self.shaderPath, self.shaderOutputPath, job.shaderDef, &blockingFailed });
+            }
+        }
+        try blockingGroup.await(io);
+        if (blockingFailed.load(.acquire)) return error.CouldNotCompileShaders;
 
         // Load Missing Shaders
         for (renderCompiler.usedShaders.getConstItems()) |shaderId| {
-            if (self.shaders.isKeyUsed(shaderId) == false or self.shadersToCompile.isKeyUsed(shaderId) == true) {
+            if (self.shaders.isKeyUsed(shaderId) == false) {
                 const shaderDef = try renderRegistry.getShaderDefinition(shaderId);
-
-                // Load Data
-                const shaderOutputPath = try joinPath(alloc, self.shaderOutputPath, shaderDef.spvFile);
-                defer alloc.free(shaderOutputPath);
-                const newData = try loadShader(alloc, io, shaderOutputPath);
-
-                // Update Data
-                if (self.shaderData.isKeyUsed(shaderId) == true) {
-                    const data = self.shaderData.getPtrByKey(shaderId);
-                    alloc.free(data.*);
-                    data.* = newData;
-                } else self.shaderData.upsert(shaderId, newData);
-
-                self.shaders.upsert(shaderId, shaderDef);
-
-                // Send Renderer Shader
-                try rendererQueue.append(.{ .addShader = .{ .shaderId = shaderId, .shaderDef = shaderDef, .data = newData } });
-                std.debug.print("Hotloaded: {s}\n", .{shaderDef.shaderFilePath});
+                try uploadShader(self, alloc, shaderOutputDir, io, shaderId, shaderDef, rendererQueue);
+                std.debug.print("Loaded: {s}\n", .{shaderDef.shaderFilePath});
             }
         }
 
@@ -138,27 +170,79 @@ pub const ShaderSys = struct {
     }
 };
 
-fn pathExists(io: std.Io, path: []const u8) !bool {
-    std.Io.Dir.cwd().access(io, path, .{}) catch |err| switch (err) {
+fn drainCompleted(self: *ShaderData, alloc: Allocator, shaderOutputDir: std.Io.Dir, rendererQueue: *RendererQueue, io: std.Io) !void {
+    var batch: [16]CompileResult = undefined;
+
+    while (true) {
+        const count = self.completedQueue.get(io, &batch, 0) catch |err| switch (err) {
+            error.Closed => return,
+            error.Canceled => return err,
+        };
+
+        if (count == 0) return;
+
+        for (batch[0..count]) |res| {
+            self.shadersInFlight[res.shaderId.val()] = false;
+
+            if (!res.ok) {
+                std.debug.print("Hot-reload failed for {s}; keeping previous shader\n", .{res.shaderDef.shaderFilePath});
+                continue;
+            }
+
+            uploadShader(self, alloc, shaderOutputDir, io, res.shaderId, res.shaderDef, rendererQueue) catch |err| {
+                std.debug.print("Failed to load hot-reloaded shader {s} ({t}); keeping previous shader\n", .{ res.shaderDef.shaderFilePath, err });
+                continue;
+            };
+
+            std.debug.print("Hotloaded: {s}\n", .{res.shaderDef.shaderFilePath});
+        }
+    }
+}
+
+fn uploadShader(
+    self: *ShaderData,
+    alloc: Allocator,
+    shaderOutputDir: std.Io.Dir,
+    io: std.Io,
+    shaderId: ShaderId,
+    shaderDef: ShaderDef,
+    rendererQueue: *RendererQueue,
+) !void {
+    const newData = try loadShader(alloc, shaderOutputDir, io, shaderDef.spvFile);
+
+    if (self.shaderData.isKeyUsed(shaderId) == true) {
+        const data = self.shaderData.getPtrByKey(shaderId);
+        alloc.free(data.*);
+        data.* = newData;
+    } else self.shaderData.upsert(shaderId, newData);
+
+    self.shaders.upsert(shaderId, shaderDef);
+    try rendererQueue.append(.{ .addShader = .{ .shaderId = shaderId, .shaderDef = shaderDef, .data = newData } });
+}
+
+fn pathExists(dir: std.Io.Dir, io: std.Io, subPath: []const u8) !bool {
+    dir.access(io, subPath, .{}) catch |err| switch (err) {
         error.FileNotFound => return false,
         else => return err,
     };
     return true;
 }
 
-fn loadShader(alloc: Allocator, io: std.Io, spvPath: []const u8) !AlignedShaderData {
-    const file = try std.Io.Dir.cwd().openFile(io, spvPath, .{});
+fn loadShader(alloc: Allocator, dir: std.Io.Dir, io: std.Io, spvFile: []const u8) !AlignedShaderData {
+    const file = try dir.openFile(io, spvFile, .{});
     defer file.close(io);
 
     const size: usize = std.math.cast(usize, try file.length(io)) orelse return error.FileTooBig;
-    const wordCount = @divCeil(size, 4);
-    const words = try alloc.alloc(u32, wordCount);
+    if (size < @sizeOf(u32) or size % @sizeOf(u32) != 0) return error.InvalidSpirvFile;
+
+    const words = try alloc.alloc(u32, size / @sizeOf(u32));
     errdefer alloc.free(words);
 
     const bytes = std.mem.sliceAsBytes(words);
-    _ = try file.readPositionalAll(io, bytes[0..size], 0);
+    if (try file.readPositionalAll(io, bytes, 0) != bytes.len) return error.UnexpectedEndOfFile;
+    if (words[0] != SPIRV_MAGIC) return error.InvalidSpirvFile;
 
-    return bytes[0..size];
+    return bytes;
 }
 
 pub fn resolveProjectRoot(alloc: Allocator, io: std.Io, relativePath: []const u8) ![]u8 {
@@ -168,100 +252,83 @@ pub fn resolveProjectRoot(alloc: Allocator, io: std.Io, relativePath: []const u8
 }
 
 pub fn joinPath(alloc: Allocator, path1: []const u8, path2: []const u8) ![]u8 {
-    return std.Io.Dir.path.join(alloc, &[_][]const u8{ path1, path2 });
+    return std.Io.Dir.path.join(alloc, &.{ path1, path2 });
 }
 
-pub fn getFileTimeStamp(io: std.Io, src: []const u8) !i128 {
-    const stat = try std.Io.Dir.cwd().statFile(io, src, .{});
-    return stat.mtime.nanoseconds;
-}
-
-fn threadCompile(io: std.Io, src: []const u8, dst: []const u8, stage: vkE.ShaderStage, includePath: []const u8, failedBool: *std.atomic.Value(bool)) void {
-    var gpa = std.heap.DebugAllocator(.{}).init; // Thread Safe
-    defer _ = gpa.deinit();
-    const alloc = gpa.allocator();
-
-    //transpileSlang(alloc, src, dst, "hlsl")
-    compileShader(alloc, io, src, dst, stage, includePath) catch {
-        failedBool.store(true, .release);
+fn compileTask(alloc: Allocator, io: std.Io, absShaderPath: []const u8, absShaderOutputPath: []const u8, shader: ShaderDef, failed: *std.atomic.Value(bool)) void {
+    compileFromDirs(alloc, io, absShaderPath, absShaderOutputPath, shader) catch {
+        failed.store(true, .release);
     };
-
-    std.heap.page_allocator.free(src);
-    std.heap.page_allocator.free(dst);
 }
 
-pub fn compileShadersParallel(alloc: std.mem.Allocator, io: std.Io, absShaderPath: []const u8, absShaderOutputPath: []const u8, shaders: []const ShaderDef) !void {
-    var failed = std.atomic.Value(bool).init(false);
+fn hotloadTask(
+    alloc: Allocator,
+    io: std.Io,
+    absShaderPath: []const u8,
+    absShaderOutputPath: []const u8,
+    shaderId: ShaderId,
+    shader: ShaderDef,
+    completedQueue: *std.Io.Queue(CompileResult),
+) void {
+    const ok = if (compileFromDirs(alloc, io, absShaderPath, absShaderOutputPath, shader)) true else |_| false;
+    completedQueue.putOneUncancelable(io, .{
+        .shaderId = shaderId,
+        .shaderDef = shader,
+        .ok = ok,
+    }) catch {};
+}
 
-    var threads = try std.array_list.Managed(std.Thread).initCapacity(alloc, shaders.len);
-    defer threads.deinit();
+fn compileFromDirs(alloc: Allocator, io: std.Io, absShaderPath: []const u8, absShaderOutputPath: []const u8, shader: ShaderDef) !void {
+    const src = try joinPath(alloc, absShaderPath, shader.shaderFilePath);
+    defer alloc.free(src);
+    const dst = try joinPath(alloc, absShaderOutputPath, shader.spvFile);
+    defer alloc.free(dst);
 
-    for (shaders) |shader| {
-        const src = try joinPath(std.heap.page_allocator, absShaderPath, shader.shaderFilePath);
-        const dst = try joinPath(std.heap.page_allocator, absShaderOutputPath, shader.spvFile);
-        const t = try std.Thread.spawn(.{}, threadCompile, .{ io, src, dst, shader.typ, absShaderPath, &failed });
-        try threads.append(t);
+    try compileShader(alloc, io, src, dst, shader.typ, absShaderPath);
+}
+
+const ShaderFormat = enum {
+    hlsl,
+    glsl,
+    slang,
+
+    const extMap = std.StaticStringMap(ShaderFormat).initComptime(.{
+        .{ ".hlsl", .hlsl },
+        .{ ".glsl", .glsl },
+        .{ ".slang", .slang },
+    });
+
+    fn fromPath(path: []const u8) ?ShaderFormat {
+        return extMap.get(std.Io.Dir.path.extension(path));
     }
-    for (threads.items) |thread| thread.join();
+};
 
-    if (failed.load(.seq_cst)) return error.ShaderCompilationFailed;
-}
+const StageSpec = struct {
+    name: []const u8,
+    glsl_flag: []const u8,
+    hlsl_profile: []const u8,
+
+    fn fromStage(stage: vkE.ShaderStage) StageSpec {
+        return switch (stage) {
+            .comp => .{ .name = "compute", .glsl_flag = "-fshader-stage=compute", .hlsl_profile = "cs_6_6" },
+            .vert => .{ .name = "vertex", .glsl_flag = "-fshader-stage=vertex", .hlsl_profile = "vs_6_6" },
+            .frag => .{ .name = "fragment", .glsl_flag = "-fshader-stage=fragment", .hlsl_profile = "ps_6_6" },
+            .task => .{ .name = "task", .glsl_flag = "-fshader-stage=task", .hlsl_profile = "as_6_6" },
+            .meshWithTask, .meshNoTask => .{ .name = "mesh", .glsl_flag = "-fshader-stage=mesh", .hlsl_profile = "ms_6_6" },
+        };
+    }
+};
 
 fn compileShader(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage, includePath: []const u8) !void {
-    var shaderFormat: u8 = 0;
-    if (std.mem.endsWith(u8, srcPath, ".hlsl")) shaderFormat = 1;
-    if (std.mem.endsWith(u8, srcPath, ".glsl")) shaderFormat = 2;
-    if (std.mem.endsWith(u8, srcPath, ".slang")) shaderFormat = 3;
-
-    const timeBefore = std.Io.Timestamp.now(io, .awake).nanoseconds;
-
-    switch (shaderFormat) {
-        1 => try compileHLSL(alloc, io, srcPath, spvPath, stage),
-        2 => try compileGLSL(alloc, io, srcPath, spvPath, stage),
-        3 => try compileSLANG(alloc, io, srcPath, spvPath, stage, includePath),
-        else => {
-            std.debug.print("Could not find Shader Format for {s}!\n", .{srcPath});
-            return error.ShaderCompilationFailed;
-        },
-    }
-    const elapsedMs = @divTrunc(std.Io.Timestamp.now(io, .awake).nanoseconds - timeBefore, std.time.ns_per_ms);
-    std.debug.print("[{d}ms] Compiled {s} -> {s}\n", .{ elapsedMs, srcPath, spvPath });
-}
-
-fn compileGLSL(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage) !void {
-    var stageString: []const u8 = "compute";
-    if (stage == .vert) stageString = "vertex";
-    if (stage == .frag) stageString = "fragment";
-    if (stage == .meshWithTask or stage == .meshNoTask) stageString = "mesh";
-    if (stage == .task) stageString = "task";
-
-    const stageFlag = try alloc.print("-fshader-stage={s}", .{stageString});
-    defer alloc.free(stageFlag);
-
-    const result = std.process.run(alloc, io, .{
-        .argv = &[_][]const u8{ "glslc", "--target-env=vulkan1.3", stageFlag, srcPath, "-o", spvPath },
-    }) catch |err| {
-        std.debug.print("Failed to run GLSLC: {}\n", .{err});
-        return err;
+    const format = ShaderFormat.fromPath(srcPath) orelse {
+        std.debug.print("Could not find Shader Format for {s}!\n", .{srcPath});
+        return error.UnsupportedShaderFormat;
     };
-    defer alloc.free(result.stdout);
-    defer alloc.free(result.stderr);
+    const spec = StageSpec.fromStage(stage);
+    const start = std.Io.Timestamp.now(io, .awake);
 
-    if (result.term != .exited or result.term.exited != 0) {
-        std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
-        return error.ShaderCompilationFailed;
-    }
-}
-
-fn compileSLANG(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage, includePath: []const u8) !void {
-    var stageString: []const u8 = "compute";
-    if (stage == .vert) stageString = "vertex";
-    if (stage == .frag) stageString = "fragment";
-    if (stage == .meshWithTask or stage == .meshNoTask) stageString = "mesh";
-    if (stage == .task) stageString = "task";
-
-    const result = std.process.run(alloc, io, .{
-        .argv = &[_][]const u8{
+    const argv: []const []const u8 = switch (format) {
+        .slang => &.{
             "slangc",
             srcPath,
             "-target",
@@ -271,7 +338,7 @@ fn compileSLANG(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []co
             "-fvk-use-scalar-layout",
             "-matrix-layout-column-major",
             "-stage",
-            stageString,
+            spec.name,
             "-entry",
             "main",
             "-I",
@@ -280,62 +347,28 @@ fn compileSLANG(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []co
             spvPath,
             "-fvk-use-entrypoint-name",
         },
-    }) catch |err| {
-        std.debug.print("Failed to run SlangC: {}\n", .{err});
-        return err;
+        .glsl => &.{ "glslc", "--target-env=vulkan1.3", spec.glsl_flag, srcPath, "-o", spvPath },
+        .hlsl => &.{ "dxc", "-spirv", "-T", spec.hlsl_profile, "-E", "main", "-fspv-target-env=vulkan1.3", srcPath, "-Fo", spvPath },
     };
-    defer alloc.free(result.stdout);
-    defer alloc.free(result.stderr);
 
-    if (result.term != .exited or result.term.exited != 0) {
-        std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
-        return error.ShaderCompilationFailed;
-    }
+    try runCompiler(alloc, io, argv);
+    std.debug.print("[{f}] Compiled {s} -> {s}\n", .{ start.untilNow(io, .awake), srcPath, spvPath });
 }
 
-// fn transpileSlang(alloc: Allocator, srcPath: []const u8, dstPath: []const u8, format: []const u8) !void {
-//     // Format is "hlsl" or "glsl"
-//     const result = std.process.Child.run(.{
-//         .allocator = alloc,
-//         .argv = &[_][]const u8{ "slangc", srcPath, "-target", format, "-entry", "main", "-o", dstPath },
-//     }) catch |err| {
-//         std.debug.print("Failed to run SlangC: {}\n", .{err});
-//         return err;
-//     };
-//     defer alloc.free(result.stdout);
-//     defer alloc.free(result.stderr);
-
-//     if (result.term != .Exited or result.term.Exited != 0) {
-//         std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
-//         return error.ShaderTranspileFailed;
-//     }
-// }
-
-fn compileHLSL(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []const u8, stage: vkE.ShaderStage) !void {
-    var profile: []const u8 = "cs_6_6"; // default compute
-    if (stage == .vert) profile = "vs_6_6";
-    if (stage == .frag) profile = "ps_6_6";
-    if (stage == .meshWithTask or stage == .meshNoTask) profile = "ms_6_6";
-    if (stage == .task) profile = "as_6_6";
-
-    const result = std.process.run(alloc, io, .{
-        .argv = &[_][]const u8{
-            "dxc",
-            "-spirv", // Output SPIR-V
-            "-T", profile, // Target Profile
-            "-E",                         "main", // Entry point
-            "-fspv-target-env=vulkan1.3", srcPath,
-            "-Fo",                        spvPath,
-        },
-    }) catch |err| {
-        std.debug.print("Failed to run DXC: {}\n", .{err});
+fn runCompiler(alloc: Allocator, io: std.Io, argv: []const []const u8) !void {
+    const result = std.process.run(alloc, io, .{ .argv = argv }) catch |err| {
+        if (err != error.Canceled) std.debug.print("Failed to run {s}: {t}\n", .{ argv[0], err });
         return err;
     };
     defer alloc.free(result.stdout);
     defer alloc.free(result.stderr);
 
     if (result.term != .exited or result.term.exited != 0) {
-        std.debug.print("Shader Compilation Failed:\n{s}\n", .{result.stderr});
+        std.debug.print("Shader Compilation Failed ({s}, {f}):\n{s}\n", .{
+            argv[0],
+            result.term,
+            if (result.stderr.len > 0) result.stderr else result.stdout,
+        });
         return error.ShaderCompilationFailed;
     }
 }
