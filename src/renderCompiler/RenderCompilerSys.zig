@@ -150,12 +150,14 @@ pub const RenderCompilerSys = struct {
         try setShader(self, compositeFragId);
         try bindShaders(self);
 
-        const x: f32 = @floatFromInt(composite.viewOffsetX);
-        const y: f32 = @floatFromInt(composite.viewOffsetY);
-        const viewWidth: f32 = @floatFromInt(composite.viewWidth);
-        const viewHeight: f32 = @floatFromInt(composite.viewHeight);
-        try setScissor(self, x, y, viewWidth, viewHeight);
-        try setViewport(self, x, y, viewWidth, viewHeight);
+        try setScissor(self, composite.viewOffsetX, composite.viewOffsetY, composite.viewWidth, composite.viewHeight);
+        try setViewport(
+            self,
+            @floatFromInt(composite.viewOffsetX),
+            @floatFromInt(composite.viewOffsetY),
+            @floatFromInt(composite.viewWidth),
+            @floatFromInt(composite.viewHeight),
+        );
 
         // Push Constants
 
@@ -275,8 +277,8 @@ pub const RenderCompilerSys = struct {
             const scaleY = 2.0 / uiNode.displaySize[1];
             const translateX = -1.0 - uiNode.displayPos[0] * scaleX;
             const translateY = -1.0 - uiNode.displayPos[1] * scaleY;
-            const windowWidth = @as(f32, @floatFromInt(window.extent.width)); // Was Swapchain before
-            const windowHeight = @as(f32, @floatFromInt(window.extent.height)); // Was Swapchain before
+            const windowWidth: f32 = @floatFromInt(window.extent.width); // Was Swapchain before
+            const windowHeight: f32 = @floatFromInt(window.extent.height); // Was Swapchain before
 
             for (uiDrawList) |uiDraw| {
                 const x0 = @max(0.0, @min(uiDraw.clipRect[0] - uiNode.displayPos[0], windowWidth));
@@ -285,7 +287,7 @@ pub const RenderCompilerSys = struct {
                 const y1 = @max(y0, @min(uiDraw.clipRect[3] - uiNode.displayPos[1], windowHeight));
                 if (x1 - x0 <= 0 or y1 - y0 <= 0) continue;
 
-                try setScissor(self, x0, y0, x1 - x0, y1 - y0);
+                try setScissor(self, @trunc(x0), @trunc(y0), @trunc(x1 - x0), @trunc(y1 - y0));
 
                 try setPushData(self, @sizeOf(u32), 0 * @sizeOf(u32), std.mem.asBytes(&scaleX));
                 try setPushData(self, @sizeOf(u32), 1 * @sizeOf(u32), std.mem.asBytes(&scaleY));
@@ -724,7 +726,7 @@ pub const RenderCompilerSys = struct {
         try self.tempNodes.append(.setViewportFromOutput);
     }
 
-    fn setScissor(self: *RenderCompilerData, x: f32, y: f32, width: f32, height: f32) !void {
+    fn setScissor(self: *RenderCompilerData, x: i32, y: i32, width: u32, height: u32) !void {
         try self.tempNodes.append(.{ .setScissor = .{ .x = x, .y = y, .width = width, .height = height } });
     }
 

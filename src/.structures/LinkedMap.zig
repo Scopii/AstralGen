@@ -29,11 +29,11 @@ pub fn LinkedMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         links: [capacity]smallKeyType = @splat(sentinel),
 
         inline fn toRaw(key: keyType) RawKey {
-            return if (@typeInfo(keyType) == .@"enum") @intFromEnum(key) else key;
+            return if (@typeInfo(keyType) == .@"enum") @backingInt(key) else key;
         }
 
         inline fn fromRaw(raw: RawKey) keyType {
-            return if (@typeInfo(keyType) == .@"enum") @enumFromInt(raw) else raw;
+            return if (@typeInfo(keyType) == .@"enum") @fromBackingInt(raw) else raw;
         }
 
         pub fn upsert(self: *Self, key: keyType, item: ItemType) void {

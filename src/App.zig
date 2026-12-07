@@ -97,7 +97,7 @@ pub const App = struct {
 
     pub fn deinit(self: *App) void {
         UiSys.deinit(&self.data.ui);
-        RenderRegistrySys.deinit(&self.data.renderRegistry);
+        RenderRegistrySys.deinit(&self.data.renderRegistry, self.memoryMan.getAllocator());
         self.renderer.deinit();
         ShaderSys.deinit(&self.data.shader, self.memoryMan.getAllocator());
         WindowSys.deinit(&self.data.window);

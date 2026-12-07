@@ -40,9 +40,15 @@ pub const CompositeSys = struct {
 
         // Check every Window
         for (windowData.activeWindows.constSlice()) |window| {
+            const winW: f32 = @floatFromInt(window.extent.width);
+            const winH: f32 = @floatFromInt(window.extent.height);
+
             // Check every Viewport
             for (window.viewIds.constSlice()) |viewId| {
                 const viewport = viewportData.viewports.getConstPtrByKey(viewId);
+                const viewRect = viewport.calcPixelRect(window.extent.width, window.extent.height);
+                const viewW = winW * viewport.areaWidth;
+                const viewH = winH * viewport.areaHeight;
 
                 // Check every Composite String
                 for (viewport.outputTuples.constSlice()) |outputTuple| {
@@ -54,18 +60,11 @@ pub const CompositeSys = struct {
                     const passExtent = self.passExtents.getPtrByKey(outPassId);
 
                     // Check for bigger Viewport Area:
-                    const viewWidth = viewport.calcViewWidth(window.extent.width);
-                    const scaledWidth = @as(f32, @floatFromInt(viewWidth)) * passDef.renderScaling;
-                    const scaledWidthInt: u32 = @intFromFloat(scaledWidth);
-                    if (scaledWidthInt > passExtent.width) passExtent.width = scaledWidthInt;
-
-                    const viewHeight = viewport.calcViewHeight(window.extent.height);
-                    const scaledHeight = @as(f32, @floatFromInt(viewHeight)) * passDef.renderScaling;
-                    const scaledHeightInt: u32 = @intFromFloat(scaledHeight);
-                    if (scaledHeightInt > passExtent.height) passExtent.height = scaledHeightInt;
+                    passExtent.width = @max(passExtent.width, @as(u32, @trunc(viewW * passDef.renderScaling)));
+                    passExtent.height = @max(passExtent.height, @as(u32, @trunc(viewH * passDef.renderScaling)));
 
                     // Create Composite
-                    const composite = try createComposite(viewport, outPassId, outTexPassId, window.id, window.extent.width, window.extent.height);
+                    const composite = try createComposite(viewport, outPassId, outTexPassId, window.id, viewRect);
                     try self.composites.append(composite);
                 }
             }
@@ -143,16 +142,16 @@ pub const CompositeSys = struct {
         }
     }
 
-    fn createComposite(viewport: *const Viewport, pass: PassId, outputTexPassId: TexPassId, windowId: WindowId, windowWidth: u32, windowHeight: u32) !CompositeNode {
+    fn createComposite(viewport: *const Viewport, pass: PassId, outputTexPassId: TexPassId, windowId: WindowId, viewRect: Viewport.PixelRect) !CompositeNode {
         return CompositeNode{
             .name = try .string(viewport.name.get()),
             .passId = pass,
             .srcTexPassId = outputTexPassId,
             .windowId = windowId,
-            .viewWidth = viewport.calcViewWidth(windowWidth),
-            .viewHeight = viewport.calcViewHeight(windowHeight),
-            .viewOffsetX = viewport.calcViewX(windowWidth),
-            .viewOffsetY = viewport.calcViewY(windowHeight),
+            .viewWidth = viewRect.width,
+            .viewHeight = viewRect.height,
+            .viewOffsetX = viewRect.x,
+            .viewOffsetY = viewRect.y,
             .opacity = viewport.opacity,
             .stretch = rc.COMPOSITE_TEX_STRETCH,
         };

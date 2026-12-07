@@ -29,17 +29,17 @@ const quantCompPass = @import("../.assets/passes/quant/QuantComp.zig").quantComp
 
 pub const RenderRegistrySys = struct {
     pub fn init(self: *RenderRegistryData, alloc: std.mem.Allocator) !void {
-        self.passIdMap = std.StringHashMap(PassId).init(alloc);
-        try self.passIdMap.ensureTotalCapacity(rc.PASS_MAX);
+        self.passIdMap = .empty;
+        try self.passIdMap.ensureTotalCapacity(alloc, rc.PASS_MAX);
 
-        self.shaderIdMap = std.StringHashMap(ShaderId).init(alloc);
-        try self.shaderIdMap.ensureTotalCapacity(sc.SHADER_MAX);
+        self.shaderIdMap = .empty;
+        try self.shaderIdMap.ensureTotalCapacity(alloc, sc.SHADER_MAX);
 
-        self.bufPassIdMap = std.StringHashMap(BufPassId).init(alloc);
-        try self.bufPassIdMap.ensureTotalCapacity(rc.BUF_MAX);
+        self.bufPassIdMap = .empty;
+        try self.bufPassIdMap.ensureTotalCapacity(alloc, rc.BUF_MAX);
 
-        self.texPassIdMap = std.StringHashMap(TexPassId).init(alloc);
-        try self.texPassIdMap.ensureTotalCapacity(rc.TEX_MAX);
+        self.texPassIdMap = .empty;
+        try self.texPassIdMap.ensureTotalCapacity(alloc, rc.TEX_MAX);
 
         std.debug.print("PASS DEF SIZE {}\n", .{@sizeOf(PassDefinition)});
         std.debug.print("PASS  SIZE {}\n", .{@sizeOf(Pass)});
@@ -47,11 +47,11 @@ pub const RenderRegistrySys = struct {
         std.debug.print("RENDER REGISTRY {}\n", .{@sizeOf(RenderRegistryData)});
     }
 
-    pub fn deinit(self: *RenderRegistryData) void {
-        self.passIdMap.deinit();
-        self.shaderIdMap.deinit();
-        self.bufPassIdMap.deinit();
-        self.texPassIdMap.deinit();
+    pub fn deinit(self: *RenderRegistryData, alloc: std.mem.Allocator) void {
+        self.passIdMap.deinit(alloc);
+        self.shaderIdMap.deinit(alloc);
+        self.bufPassIdMap.deinit(alloc);
+        self.texPassIdMap.deinit(alloc);
     }
 
     fn obtainShaderId(self: *RenderRegistryData, shaderName: []const u8) !ShaderId {

@@ -20,22 +20,22 @@ pub const RenderRegistryData = struct {
     lastPassUpdate: u64 = 0,
 
     shaderPool: KeyPool(u8, sc.SHADER_MAX) = .{},
-    shaderIdMap: std.StringHashMap(ShaderId) = undefined,
+    shaderIdMap: std.StringHashMapUnmanaged(ShaderId) = .empty,
     shaderNames: [sc.SHADER_MAX]String(30, "SHADER_NAME_EMPTY") = @splat(.{}),
     shaderDefs: LinkedMap(ShaderDef, sc.SHADER_MAX, ShaderId, sc.SHADER_MAX) = .{},
 
     bufPool: KeyPool(u16, rc.BUF_MAX) = .{},
-    bufPassIdMap: std.StringHashMap(BufPassId) = undefined,
+    bufPassIdMap: std.StringHashMapUnmanaged(BufPassId) = .empty,
     bufNames: [rc.BUF_MAX]String(30, "BUFFER_NAME_EMPTY") = @splat(.{}),
     bufDefs: LinkedMap(BufDesc, rc.BUF_MAX, BufPassId, rc.BUF_MAX) = .{},
 
     texPool: KeyPool(u16, rc.TEX_MAX) = .{},
-    texPassIdMap: std.StringHashMap(TexPassId) = undefined,
+    texPassIdMap: std.StringHashMapUnmanaged(TexPassId) = .empty,
     texNames: [rc.TEX_MAX]String(30, "TEXTURE_NAME_EMPTY") = @splat(.{}),
     texDefs: LinkedMap(TexDesc, rc.TEX_MAX, TexPassId, rc.TEX_MAX) = .{},
 
     passPool: KeyPool(u16, rc.PASS_MAX) = .{},
-    passIdMap: std.StringHashMap(PassId) = undefined,
+    passIdMap: std.StringHashMapUnmanaged(PassId) = .empty,
     passNames: [rc.PASS_MAX]String(30, "PASS_NAME_EMPTY") = @splat(.{}),
     passes: LinkedMap(Pass, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},
     passDefs: LinkedMap(PassDefinition, rc.PASS_MAX, PassId, rc.PASS_MAX) = .{},

@@ -49,8 +49,8 @@ pub const CmdRecorder = struct {
     alloc: Allocator,
     gpi: vk.VkDevice,
     cmdMan: CmdManager,
-    imgBarriers: std.array_list.Managed(vk.VkImageMemoryBarrier2),
-    bufBarriers: std.array_list.Managed(vk.VkBufferMemoryBarrier2),
+    imgBarriers: std.ArrayList(vk.VkImageMemoryBarrier2),
+    bufBarriers: std.ArrayList(vk.VkBufferMemoryBarrier2),
     memBarrier: ?vk.VkMemoryBarrier2 = null,
     useGpuTimers: bool = false,
     useGpuStats: bool = false,
@@ -62,14 +62,14 @@ pub const CmdRecorder = struct {
             .alloc = alloc,
             .gpi = context.gpi,
             .cmdMan = try CmdManager.init(alloc, context, rc.MAX_IN_FLIGHT),
-            .imgBarriers = try std.array_list.Managed(vk.VkImageMemoryBarrier2).initCapacity(alloc, rc.MAX_PASS_ATTRIBUTES),
-            .bufBarriers = try std.array_list.Managed(vk.VkBufferMemoryBarrier2).initCapacity(alloc, rc.MAX_PASS_ATTRIBUTES),
+            .imgBarriers = try std.ArrayList(vk.VkImageMemoryBarrier2).initCapacity(alloc, rc.MAX_PASS_ATTRIBUTES),
+            .bufBarriers = try std.ArrayList(vk.VkBufferMemoryBarrier2).initCapacity(alloc, rc.MAX_PASS_ATTRIBUTES),
         };
     }
 
     pub fn deinit(self: *CmdRecorder) void {
-        self.imgBarriers.deinit();
-        self.bufBarriers.deinit();
+        self.imgBarriers.deinit(self.alloc);
+        self.bufBarriers.deinit(self.alloc);
         self.cmdMan.deinit();
     }
 
@@ -145,7 +145,7 @@ pub const CmdRecorder = struct {
     }
 
     fn stageTextureBarrier(self: *CmdRecorder, img: vk.VkImage, typ: vhE.TexTyp, mask: BarrierMask, oldLayout: vhE.ImageLayout, newLayout: vhE.ImageLayout) !void {
-        try self.imgBarriers.append(makeImageBarrier(img, typ, mask, oldLayout, newLayout));
+        try self.imgBarriers.append(self.alloc, makeImageBarrier(img, typ, mask, oldLayout, newLayout));
     }
 
     fn stageMemBarrier(self: *CmdRecorder, mask: BarrierMask) !void {
@@ -159,7 +159,7 @@ pub const CmdRecorder = struct {
     }
 
     fn stageBufferBarrier(self: *CmdRecorder, buf: *const Buffer, mask: BarrierMask) !void {
-        try self.bufBarriers.append(makeBarrier(buf.handle, mask));
+        try self.bufBarriers.append(self.alloc, makeBarrier(buf.handle, mask));
     }
 
     fn recordNodes(self: *CmdRecorder, cmd: *Cmd, renderNodes: *const RenderNodeRing, resMan: *ResourceMan, shaderMan: *ShaderManager, swapMan: *SwapchainMan, pushData: []const u8) !void {
@@ -282,9 +282,9 @@ pub const CmdRecorder = struct {
                     const tex = try resMan.getTex(dispatchImg.texId);
                     const extent = tex.extent;
                     cmd.dispatch(
-                        (extent.width + dispatchImg.groupX - 1) / dispatchImg.groupX,
-                        (extent.height + dispatchImg.groupY - 1) / dispatchImg.groupY,
-                        (extent.depth + dispatchImg.groupZ - 1) / dispatchImg.groupZ,
+                        @divCeil(extent.width, dispatchImg.groupX),
+                        @divCeil(extent.height, dispatchImg.groupY),
+                        @divCeil(extent.depth, dispatchImg.groupZ),
                     );
                 },
                 .dispatchIndirect => |dispatchIndirect| {
@@ -322,7 +322,7 @@ pub const CmdRecorder = struct {
                     cmd.setViewport(0, 0, @floatFromInt(self.state.outputWidth orelse 0), @floatFromInt(self.state.outputHeight orelse 0));
                 },
                 .setScissorFromOutput => {
-                    cmd.setScissor(0, 0, @floatFromInt(self.state.outputWidth orelse 0), @floatFromInt(self.state.outputHeight orelse 0));
+                    cmd.setScissor(0, 0, self.state.outputWidth orelse 0, self.state.outputHeight orelse 0);
                 },
                 .setViewportFromTex => |texViewport| {
                     const tex = try resMan.getTex(texViewport);
@@ -330,7 +330,7 @@ pub const CmdRecorder = struct {
                 },
                 .setScissorFromTex => |texScissor| {
                     const tex = try resMan.getTex(texScissor);
-                    cmd.setScissor(0, 0, @floatFromInt(tex.extent.width), @floatFromInt(tex.extent.height));
+                    cmd.setScissor(0, 0, tex.extent.width, tex.extent.height);
                 },
                 .setViewport => |viewport| {
                     cmd.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);

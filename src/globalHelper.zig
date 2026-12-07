@@ -3,6 +3,7 @@ const std = @import("std");
 pub fn String(comptime capacity: u32, comptime default: []const u8) type {
     return struct {
         const Self = @This();
+        const LenType = std.math.IntFittingRange(0, capacity);
 
         comptime {
             if (capacity < default.len) @compileError("String Length too small to fit Default");
@@ -14,27 +15,27 @@ pub fn String(comptime capacity: u32, comptime default: []const u8) type {
             initial[default.len] = 0;
             break :init_content initial;
         },
-        len: usize = default.len,
+        len: LenType = @intCast(default.len),
 
         pub fn string(newName: []const u8) !Self {
             if (newName.len > capacity) return error.StringCantFitNewString;
 
             var self = Self{}; // Starts with default content
-            self.len = newName.len;
+            self.len = @intCast(newName.len);
             @memcpy(self.content[0..newName.len], newName);
             self.content[self.len] = 0;
             return self;
         }
 
         pub fn fill(self: *Self, newString: []const u8) void {
-            self.len = @min(newString.len, capacity);
+            self.len = @intCast(@min(newString.len, capacity));
             @memcpy(self.content[0..self.len], newString[0..self.len]);
             self.content[self.len] = 0;
         }
 
         pub fn set(self: *Self, newString: []const u8) !void {
             if (newString.len > capacity) return error.StringCantFitNewString;
-            self.len = newString.len;
+            self.len = @intCast(newString.len);
             @memcpy(self.content[0..self.len], newString[0..self.len]);
             self.content[self.len] = 0;
         }
@@ -59,11 +60,11 @@ pub fn Id(comptime Int: type, comptime tag: anytype, comptime max: Int) type {
 
         pub fn id(integer: Int) IdSelf {
             std.debug.assert(integer < max);
-            return @enumFromInt(integer);
+            return @fromBackingInt(integer);
         }
 
         pub fn val(self: IdSelf) Int {
-            return @intFromEnum(self);
+            return @backingInt(self);
         }
 
         pub fn typ() type {
@@ -91,11 +92,11 @@ pub fn IdAdvanced(comptime Int: type, comptime tag: anytype, comptime fields: []
         };
 
         pub fn id(integer: Int) Self {
-            return .{ .idEnum = @enumFromInt(integer) };
+            return .{ .idEnum = @fromBackingInt(integer) };
         }
 
         pub fn val(self: Self) Int {
-            return @intFromEnum(self.idEnum);
+            return @backingInt(self.idEnum);
         }
 
         pub fn get(idEnum: Enum) Self {

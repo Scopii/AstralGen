@@ -44,20 +44,20 @@ pub const Context = struct {
 };
 
 pub fn createInstance(alloc: Allocator) !vk.VkInstance {
-    var extensions = std.array_list.Managed([*c]const u8).init(alloc);
-    defer extensions.deinit();
-    var layers = std.array_list.Managed([*c]const u8).init(alloc);
-    defer layers.deinit();
+    var extensions: std.ArrayList([*c]const u8) = .empty;
+    defer extensions.deinit(alloc);
+    var layers: std.ArrayList([*c]const u8) = .empty;
+    defer layers.deinit(alloc);
 
     // get required extensions
     var extCount: u32 = 0;
     const reqExtensions = sdl.SDL_Vulkan_GetInstanceExtensions(&extCount);
-    for (0..extCount) |i| try extensions.append(reqExtensions[i]);
+    for (0..extCount) |i| try extensions.append(alloc, reqExtensions[i]);
 
     if (rc.VALIDATION or rc.GPU_VALIDATION or rc.BEST_PRACTICES) {
-        try extensions.append("VK_EXT_debug_utils");
-        try layers.append("VK_LAYER_KHRONOS_validation");
-        //try layers.append("VK_EXT_layer_settings");
+        try extensions.append(alloc, "VK_EXT_debug_utils");
+        try layers.append(alloc, "VK_LAYER_KHRONOS_validation");
+        //try layers.append(alloc, "VK_EXT_layer_settings");
     }
     std.debug.print("Vulkan Validation: {}\n", .{rc.VALIDATION});
 
@@ -226,10 +226,11 @@ fn findGpuFamily(alloc: Allocator, gpu: vk.VkPhysicalDevice, queueFlags: vk.VkQu
 
 fn createGPI(alloc: Allocator, gpu: vk.VkPhysicalDevice, family: u32) !struct { gpi: vk.VkDevice, meshSupport: bool } {
     var priority: f32 = 1.0;
-    var queueInfos = std.array_list.Managed(vk.VkDeviceQueueCreateInfo).init(alloc);
-    defer queueInfos.deinit();
+    var queueInfos: std.ArrayList(vk.VkDeviceQueueCreateInfo) = .empty;
+    defer queueInfos.deinit(alloc);
 
     try queueInfos.append(
+        alloc,
         vk.VkDeviceQueueCreateInfo{
             .sType = vk.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
             .queueFamilyIndex = family,
@@ -238,51 +239,51 @@ fn createGPI(alloc: Allocator, gpu: vk.VkPhysicalDevice, family: u32) !struct { 
         },
     );
 
-    var enabledExts = try std.array_list.Managed([*c]const u8).initCapacity(alloc, 32);
-    defer enabledExts.deinit();
-    var enabledStructs = try std.array_list.Managed(*vk.VkBaseOutStructure).initCapacity(alloc, 32);
-    defer enabledStructs.deinit();
-    var functionLoads = try std.array_list.Managed(VulkanLoad).initCapacity(alloc, 64);
-    defer functionLoads.deinit();
+    var enabledExts = try std.ArrayList([*c]const u8).initCapacity(alloc, 32);
+    defer enabledExts.deinit(alloc);
+    var enabledStructs = try std.ArrayList(*vk.VkBaseOutStructure).initCapacity(alloc, 32);
+    defer enabledStructs.deinit(alloc);
+    var functionLoads = try std.ArrayList(VulkanLoad).initCapacity(alloc, 64);
+    defer functionLoads.deinit(alloc);
 
     var dev2 = try checkDeviceFeatures2(gpu);
-    if (dev2) |*str| try enabledStructs.append(@ptrCast(str));
+    if (dev2) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var robust2 = try checkRobustness2(&enabledExts, gpu);
-    if (robust2) |*str| if (rc.ROBUST_VALIDATION == true) try enabledStructs.append(@ptrCast(str));
+    var robust2 = try checkRobustness2(alloc, &enabledExts, gpu);
+    if (robust2) |*str| if (rc.ROBUST_VALIDATION == true) try enabledStructs.append(alloc, @ptrCast(str));
 
-    var untypedPtr = try checkShaderUntypedPtr(&enabledExts, gpu);
-    if (untypedPtr) |*str| try enabledStructs.append(@ptrCast(str));
+    var untypedPtr = try checkShaderUntypedPtr(alloc, &enabledExts, gpu);
+    if (untypedPtr) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var descHeaps = try checkDescriptorHeaps(&enabledExts, gpu, &functionLoads);
-    if (descHeaps) |*str| try enabledStructs.append(@ptrCast(str));
+    var descHeaps = try checkDescriptorHeaps(alloc, &enabledExts, gpu, &functionLoads);
+    if (descHeaps) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var dynamicState3 = try checkDynamicState3(&enabledExts, gpu, &functionLoads);
-    if (dynamicState3) |*str| try enabledStructs.append(@ptrCast(str));
+    var dynamicState3 = try checkDynamicState3(alloc, &enabledExts, gpu, &functionLoads);
+    if (dynamicState3) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var dynamicState2 = try checkDynamicState2(&enabledExts, gpu, &functionLoads);
-    if (dynamicState2) |*str| try enabledStructs.append(@ptrCast(str));
+    var dynamicState2 = try checkDynamicState2(alloc, &enabledExts, gpu, &functionLoads);
+    if (dynamicState2) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var shadingRate = try checkFragmentShadingRate(&enabledExts, gpu, &functionLoads);
-    if (shadingRate) |*str| try enabledStructs.append(@ptrCast(str));
+    var shadingRate = try checkFragmentShadingRate(alloc, &enabledExts, gpu, &functionLoads);
+    if (shadingRate) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var shaderObj = try checkShaderObjects(&enabledExts, gpu, &functionLoads);
-    if (shaderObj) |*str| try enabledStructs.append(@ptrCast(str));
+    var shaderObj = try checkShaderObjects(alloc, &enabledExts, gpu, &functionLoads);
+    if (shaderObj) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var meshShader = try checkMeshShaders(&enabledExts, gpu, &functionLoads);
-    if (meshShader) |*str| try enabledStructs.append(@ptrCast(str));
+    var meshShader = try checkMeshShaders(alloc, &enabledExts, gpu, &functionLoads);
+    if (meshShader) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
     var vk11 = try checkVulkan11Features(gpu);
-    if (vk11) |*str| try enabledStructs.append(@ptrCast(str));
+    if (vk11) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
     var vk12 = try checkVulkan12Features(gpu);
-    if (vk12) |*str| try enabledStructs.append(@ptrCast(str));
+    if (vk12) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
     var vk13 = try checkVulkan13Features(gpu);
-    if (vk13) |*str| try enabledStructs.append(@ptrCast(str));
+    if (vk13) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
-    var maint5 = try checkMaintenance5Features(&enabledExts, gpu);
-    if (maint5) |*str| try enabledStructs.append(@ptrCast(str));
+    var maint5 = try checkMaintenance5Features(alloc, &enabledExts, gpu);
+    if (maint5) |*str| try enabledStructs.append(alloc, @ptrCast(str));
 
     if (meshShader == null) {
         std.debug.print("Device does not Support Mesh/Task Shader Features!\n", .{});
@@ -310,11 +311,11 @@ fn createGPI(alloc: Allocator, gpu: vk.VkPhysicalDevice, family: u32) !struct { 
         enabledStructs.items[i].pNext = enabledStructs.items[i + 1];
     }
 
-    try enabledExts.append("VK_KHR_swapchain");
-    try enabledExts.append("VK_EXT_extended_dynamic_state");
-    try enabledExts.append("VK_EXT_conservative_rasterization");
-    try enabledExts.append("VK_KHR_shader_non_semantic_info");
-    try enabledExts.append("VK_EXT_vertex_input_dynamic_state");
+    try enabledExts.append(alloc, "VK_KHR_swapchain");
+    try enabledExts.append(alloc, "VK_EXT_extended_dynamic_state");
+    try enabledExts.append(alloc, "VK_EXT_conservative_rasterization");
+    try enabledExts.append(alloc, "VK_KHR_shader_non_semantic_info");
+    try enabledExts.append(alloc, "VK_EXT_vertex_input_dynamic_state");
 
     const createInf = vk.VkDeviceCreateInfo{
         .sType = vk.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
@@ -385,7 +386,7 @@ fn fillFeatureStruct(featureStructPtr: *anyopaque, gpu: vk.VkPhysicalDevice) voi
     vk.vkGetPhysicalDeviceFeatures2(gpu, &devFeatures2);
 }
 
-fn checkRobustness2(enabledExts: *std.array_list.Managed([*c]const u8), gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceRobustness2FeaturesEXT {
+fn checkRobustness2(alloc: Allocator, enabledExts: *std.ArrayList([*c]const u8), gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceRobustness2FeaturesEXT {
     var sup = GetFnType(checkRobustness2){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT };
     var need = @TypeOf(sup){ .sType = sup.sType };
     fillFeatureStruct(&sup, gpu);
@@ -395,13 +396,13 @@ fn checkRobustness2(enabledExts: *std.array_list.Managed([*c]const u8), gpu: vk.
     fullSup &= checkFeature("Robust Image Access 2", sup.robustImageAccess2, &need.robustImageAccess2);
 
     if (fullSup) {
-        try enabledExts.append("VK_EXT_robustness2");
+        try enabledExts.append(alloc, "VK_EXT_robustness2");
         return need;
     }
     return null;
 }
 
-fn checkShaderUntypedPtr(enabledExts: *std.array_list.Managed([*c]const u8), gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceShaderUntypedPointersFeaturesKHR {
+fn checkShaderUntypedPtr(alloc: Allocator, enabledExts: *std.ArrayList([*c]const u8), gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceShaderUntypedPointersFeaturesKHR {
     var sup = GetFnType(checkShaderUntypedPtr){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_UNTYPED_POINTERS_FEATURES_KHR };
     var need = @TypeOf(sup){ .sType = sup.sType };
     fillFeatureStruct(&sup, gpu);
@@ -410,16 +411,17 @@ fn checkShaderUntypedPtr(enabledExts: *std.array_list.Managed([*c]const u8), gpu
     fullSup &= checkFeature("Descriptor Untyped Ptr", sup.shaderUntypedPointers, &need.shaderUntypedPointers);
 
     if (fullSup) {
-        try enabledExts.append("VK_KHR_shader_untyped_pointers");
+        try enabledExts.append(alloc, "VK_KHR_shader_untyped_pointers");
         return need;
     }
     return null;
 }
 
 fn checkDescriptorHeaps(
-    enabledExts: *std.array_list.Managed([*c]const u8),
+    alloc: Allocator,
+    enabledExts: *std.ArrayList([*c]const u8),
     gpu: vk.VkPhysicalDevice,
-    fnLoads: *std.array_list.Managed(VulkanLoad),
+    fnLoads: *std.ArrayList(VulkanLoad),
 ) !?vk.VkPhysicalDeviceDescriptorHeapFeaturesEXT {
     var sup = GetFnType(checkDescriptorHeaps){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_HEAP_FEATURES_EXT };
     var need = @TypeOf(sup){ .sType = sup.sType };
@@ -429,21 +431,22 @@ fn checkDescriptorHeaps(
     fullSup &= checkFeature("Descriptor Heaps", sup.descriptorHeap, &need.descriptorHeap);
 
     if (fullSup) {
-        try enabledExts.append("VK_EXT_descriptor_heap");
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkWriteResourceDescriptorsEXT), .name = "vkWriteResourceDescriptorsEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkWriteSamplerDescriptorsEXT), .name = "vkWriteSamplerDescriptorsEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdBindResourceHeapEXT), .name = "vkCmdBindResourceHeapEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdBindSamplerHeapEXT), .name = "vkCmdBindSamplerHeapEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdPushDataEXT), .name = "vkCmdPushDataEXT" });
+        try enabledExts.append(alloc, "VK_EXT_descriptor_heap");
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkWriteResourceDescriptorsEXT), .name = "vkWriteResourceDescriptorsEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkWriteSamplerDescriptorsEXT), .name = "vkWriteSamplerDescriptorsEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdBindResourceHeapEXT), .name = "vkCmdBindResourceHeapEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdBindSamplerHeapEXT), .name = "vkCmdBindSamplerHeapEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdPushDataEXT), .name = "vkCmdPushDataEXT" });
         return need;
     }
     return null;
 }
 
 fn checkDynamicState3(
-    enabledExts: *std.array_list.Managed([*c]const u8),
+    alloc: Allocator,
+    enabledExts: *std.ArrayList([*c]const u8),
     gpu: vk.VkPhysicalDevice,
-    fnLoads: *std.array_list.Managed(VulkanLoad),
+    fnLoads: *std.ArrayList(VulkanLoad),
 ) !?vk.VkPhysicalDeviceExtendedDynamicState3FeaturesEXT {
     var sup = GetFnType(checkDynamicState3){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT };
     var need = @TypeOf(sup){ .sType = sup.sType };
@@ -463,26 +466,27 @@ fn checkDynamicState3(
     fullSup &= checkFeature("Conservative Raster", sup.extendedDynamicState3ConservativeRasterizationMode, &need.extendedDynamicState3ConservativeRasterizationMode);
 
     if (fullSup) {
-        try enabledExts.append("VK_EXT_extended_dynamic_state3");
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetPolygonModeEXT), .name = "vkCmdSetPolygonModeEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetRasterizationSamplesEXT), .name = "vkCmdSetRasterizationSamplesEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetSampleMaskEXT), .name = "vkCmdSetSampleMaskEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetDepthClampEnableEXT), .name = "vkCmdSetDepthClampEnableEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetColorBlendEnableEXT), .name = "vkCmdSetColorBlendEnableEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetColorBlendEquationEXT), .name = "vkCmdSetColorBlendEquationEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetColorWriteMaskEXT), .name = "vkCmdSetColorWriteMaskEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetAlphaToOneEnableEXT), .name = "vkCmdSetAlphaToOneEnableEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetAlphaToCoverageEnableEXT), .name = "vkCmdSetAlphaToCoverageEnableEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetConservativeRasterizationModeEXT), .name = "vkCmdSetConservativeRasterizationModeEXT" });
+        try enabledExts.append(alloc, "VK_EXT_extended_dynamic_state3");
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetPolygonModeEXT), .name = "vkCmdSetPolygonModeEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetRasterizationSamplesEXT), .name = "vkCmdSetRasterizationSamplesEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetSampleMaskEXT), .name = "vkCmdSetSampleMaskEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetDepthClampEnableEXT), .name = "vkCmdSetDepthClampEnableEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetColorBlendEnableEXT), .name = "vkCmdSetColorBlendEnableEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetColorBlendEquationEXT), .name = "vkCmdSetColorBlendEquationEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetColorWriteMaskEXT), .name = "vkCmdSetColorWriteMaskEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetAlphaToOneEnableEXT), .name = "vkCmdSetAlphaToOneEnableEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetAlphaToCoverageEnableEXT), .name = "vkCmdSetAlphaToCoverageEnableEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetConservativeRasterizationModeEXT), .name = "vkCmdSetConservativeRasterizationModeEXT" });
         return need;
     }
     return null;
 }
 
 fn checkDynamicState2(
-    enabledExts: *std.array_list.Managed([*c]const u8),
+    alloc: Allocator,
+    enabledExts: *std.ArrayList([*c]const u8),
     gpu: vk.VkPhysicalDevice,
-    fnLoads: *std.array_list.Managed(VulkanLoad),
+    fnLoads: *std.ArrayList(VulkanLoad),
 ) !?vk.VkPhysicalDeviceExtendedDynamicState2FeaturesEXT {
     var sup = GetFnType(checkDynamicState2){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT };
     var need = @TypeOf(sup){ .sType = sup.sType };
@@ -494,19 +498,20 @@ fn checkDynamicState2(
     fullSup &= checkFeature("Extended State 2 Patch Control", sup.extendedDynamicState2PatchControlPoints, &need.extendedDynamicState2PatchControlPoints);
 
     if (fullSup) {
-        try enabledExts.append("VK_EXT_extended_dynamic_state2");
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetVertexInputEXT), .name = "vkCmdSetVertexInputEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetLogicOpEnableEXT), .name = "vkCmdSetLogicOpEnableEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetLogicOpEXT), .name = "vkCmdSetLogicOpEXT" });
+        try enabledExts.append(alloc, "VK_EXT_extended_dynamic_state2");
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetVertexInputEXT), .name = "vkCmdSetVertexInputEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetLogicOpEnableEXT), .name = "vkCmdSetLogicOpEnableEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetLogicOpEXT), .name = "vkCmdSetLogicOpEXT" });
         return need;
     }
     return null;
 }
 
 fn checkFragmentShadingRate(
-    enabledExts: *std.array_list.Managed([*c]const u8),
+    alloc: Allocator,
+    enabledExts: *std.ArrayList([*c]const u8),
     gpu: vk.VkPhysicalDevice,
-    fnLoads: *std.array_list.Managed(VulkanLoad),
+    fnLoads: *std.ArrayList(VulkanLoad),
 ) !?vk.VkPhysicalDeviceFragmentShadingRateFeaturesKHR {
     var sup = GetFnType(checkFragmentShadingRate){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR };
     var need = @TypeOf(sup){ .sType = sup.sType };
@@ -518,17 +523,18 @@ fn checkFragmentShadingRate(
     fullSup &= checkFeature("Attachment Fragment Shading Rate", sup.attachmentFragmentShadingRate, &need.attachmentFragmentShadingRate);
 
     if (fullSup) {
-        try enabledExts.append("VK_KHR_fragment_shading_rate");
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdSetFragmentShadingRateKHR), .name = "vkCmdSetFragmentShadingRateKHR" });
+        try enabledExts.append(alloc, "VK_KHR_fragment_shading_rate");
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdSetFragmentShadingRateKHR), .name = "vkCmdSetFragmentShadingRateKHR" });
         return need;
     }
     return null;
 }
 
 fn checkShaderObjects(
-    enabledExts: *std.array_list.Managed([*c]const u8),
+    alloc: Allocator,
+    enabledExts: *std.ArrayList([*c]const u8),
     gpu: vk.VkPhysicalDevice,
-    fnLoads: *std.array_list.Managed(VulkanLoad),
+    fnLoads: *std.ArrayList(VulkanLoad),
 ) !?vk.VkPhysicalDeviceShaderObjectFeaturesEXT {
     var sup = GetFnType(checkShaderObjects){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_OBJECT_FEATURES_EXT };
     var need = @TypeOf(sup){ .sType = sup.sType };
@@ -538,19 +544,20 @@ fn checkShaderObjects(
     fullSup &= checkFeature("Shader Objects", sup.shaderObject, &need.shaderObject);
 
     if (fullSup) {
-        try enabledExts.append("VK_EXT_shader_object");
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCreateShadersEXT), .name = "vkCreateShadersEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkDestroyShaderEXT), .name = "vkDestroyShaderEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdBindShadersEXT), .name = "vkCmdBindShadersEXT" });
+        try enabledExts.append(alloc, "VK_EXT_shader_object");
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCreateShadersEXT), .name = "vkCreateShadersEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkDestroyShaderEXT), .name = "vkDestroyShaderEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdBindShadersEXT), .name = "vkCmdBindShadersEXT" });
         return need;
     }
     return null;
 }
 
 fn checkMeshShaders(
-    enabledExts: *std.array_list.Managed([*c]const u8),
+    alloc: Allocator,
+    enabledExts: *std.ArrayList([*c]const u8),
     gpu: vk.VkPhysicalDevice,
-    fnLoads: *std.array_list.Managed(VulkanLoad),
+    fnLoads: *std.ArrayList(VulkanLoad),
 ) !?vk.VkPhysicalDeviceMeshShaderFeaturesEXT {
     var sup = GetFnType(checkMeshShaders){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
     var need = @TypeOf(sup){ .sType = sup.sType };
@@ -562,9 +569,9 @@ fn checkMeshShaders(
     fullSup &= checkFeature("Mesh Shader Queries", sup.meshShaderQueries, &need.meshShaderQueries);
 
     if (fullSup) {
-        try enabledExts.append("VK_EXT_mesh_shader");
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdDrawMeshTasksEXT), .name = "vkCmdDrawMeshTasksEXT" });
-        try fnLoads.append(.{ .functionPtr = @ptrCast(&vkFn.vkCmdDrawMeshTasksIndirectEXT), .name = "vkCmdDrawMeshTasksIndirectEXT" });
+        try enabledExts.append(alloc, "VK_EXT_mesh_shader");
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdDrawMeshTasksEXT), .name = "vkCmdDrawMeshTasksEXT" });
+        try fnLoads.append(alloc, .{ .functionPtr = @ptrCast(&vkFn.vkCmdDrawMeshTasksIndirectEXT), .name = "vkCmdDrawMeshTasksIndirectEXT" });
         return need;
     }
     return null;
@@ -627,7 +634,7 @@ fn checkVulkan13Features(gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceVulkan13
     return null;
 }
 
-fn checkMaintenance5Features(enabledExts: *std.array_list.Managed([*c]const u8), gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceMaintenance5FeaturesKHR {
+fn checkMaintenance5Features(alloc: Allocator, enabledExts: *std.ArrayList([*c]const u8), gpu: vk.VkPhysicalDevice) !?vk.VkPhysicalDeviceMaintenance5FeaturesKHR {
     var sup = GetFnType(checkMaintenance5Features){ .sType = vk.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR };
     var need = @TypeOf(sup){ .sType = sup.sType };
     fillFeatureStruct(&sup, gpu);
@@ -636,7 +643,7 @@ fn checkMaintenance5Features(enabledExts: *std.array_list.Managed([*c]const u8),
     fullSup &= checkFeature("Maintenance 5", sup.maintenance5, &need.maintenance5);
 
     if (fullSup) {
-        try enabledExts.append("VK_KHR_maintenance5");
+        try enabledExts.append(alloc, "VK_KHR_maintenance5");
         return need;
     }
     return null;

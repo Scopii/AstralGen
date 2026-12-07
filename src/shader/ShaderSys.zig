@@ -151,7 +151,7 @@ fn loadShader(alloc: Allocator, io: std.Io, spvPath: []const u8) !AlignedShaderD
     defer file.close(io);
 
     const size: usize = std.math.cast(usize, try file.length(io)) orelse return error.FileTooBig;
-    const wordCount = std.math.divCeil(usize, size, 4) catch unreachable;
+    const wordCount = @divCeil(size, 4);
     const words = try alloc.alloc(u32, wordCount);
     errdefer alloc.free(words);
 
@@ -164,11 +164,11 @@ fn loadShader(alloc: Allocator, io: std.Io, spvPath: []const u8) !AlignedShaderD
 pub fn resolveProjectRoot(alloc: Allocator, io: std.Io, relativePath: []const u8) ![]u8 {
     const exeDir = try std.process.executableDirPathAlloc(io, alloc);
     defer alloc.free(exeDir);
-    return std.fs.path.resolve(alloc, &.{ exeDir, relativePath });
+    return std.Io.Dir.path.resolveAlloc(alloc, &.{ exeDir, relativePath });
 }
 
 pub fn joinPath(alloc: Allocator, path1: []const u8, path2: []const u8) ![]u8 {
-    return std.fs.path.join(alloc, &[_][]const u8{ path1, path2 });
+    return std.Io.Dir.path.join(alloc, &[_][]const u8{ path1, path2 });
 }
 
 pub fn getFileTimeStamp(io: std.Io, src: []const u8) !i128 {
@@ -235,7 +235,7 @@ fn compileGLSL(alloc: Allocator, io: std.Io, srcPath: []const u8, spvPath: []con
     if (stage == .meshWithTask or stage == .meshNoTask) stageString = "mesh";
     if (stage == .task) stageString = "task";
 
-    const stageFlag = try std.fmt.allocPrint(alloc, "-fshader-stage={s}", .{stageString});
+    const stageFlag = try alloc.print("-fshader-stage={s}", .{stageString});
     defer alloc.free(stageFlag);
 
     const result = std.process.run(alloc, io, .{

@@ -13,9 +13,7 @@ pub fn main(init: std.process.Init) void {
         }
     }
     // Memory Setup
-    var debugAlloc = std.heap.DebugAllocator(.{}).init;
-    defer std.debug.print("Memory: {any}\n", .{debugAlloc.deinit()});
-    var memoryMan = MemoryManager.init(debugAlloc.allocator());
+    var memoryMan = MemoryManager.init(init.gpa);
     defer memoryMan.deinit();
 
     // Application Setup

@@ -29,7 +29,7 @@ pub const RenderPrepSys = struct {
 
             gpuDataArray[i] = .{
                 .posAndSize = .{ transform.pos[0], transform.pos[1], transform.pos[2], renderable.size },
-                .colorAndSdf = .{ renderable.colorR, renderable.colorG, renderable.colorB, @floatFromInt(@intFromEnum(renderable.sdfId)) },
+                .colorAndSdf = .{ renderable.colorR, renderable.colorG, renderable.colorB, @floatFromInt(@backingInt(renderable.sdfId)) },
             };
         }
 

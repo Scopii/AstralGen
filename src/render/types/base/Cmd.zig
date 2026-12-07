@@ -529,10 +529,10 @@ pub const Cmd = struct {
         vk.vkCmdDrawIndexed(self.handle, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
     }
 
-    pub fn setScissor(self: *const Cmd, x: f32, y: f32, width: f32, height: f32) void {
+    pub fn setScissor(self: *const Cmd, x: i32, y: i32, width: u32, height: u32) void {
         const scissor = vk.VkRect2D{
-            .offset = .{ .x = @intFromFloat(x), .y = @intFromFloat(y) },
-            .extent = .{ .width = @intFromFloat(width), .height = @intFromFloat(height) },
+            .offset = .{ .x = x, .y = y },
+            .extent = .{ .width = width, .height = height },
         };
         vk.vkCmdSetScissorWithCount(self.handle, 1, &scissor);
     }

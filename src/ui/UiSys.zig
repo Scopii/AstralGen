@@ -125,8 +125,8 @@ pub const UiSys = struct {
     }
 
     fn drawBorderUi(window: *const Window, data: *const EngineData) void {
-        const width = @as(f32, @floatFromInt(window.extent.width));
-        const height = @as(f32, @floatFromInt(window.extent.height));
+        const width: f32 = @floatFromInt(window.extent.width);
+        const height: f32 = @floatFromInt(window.extent.height);
 
         const drawList = zgui.getForegroundDrawList();
         drawList.addRect(.{
@@ -174,10 +174,10 @@ pub const UiSys = struct {
 
             const viewport = data.viewport.viewports.getConstPtrByKey(viewId);
             // Viewport Border
-            const viewX = @as(f32, @floatFromInt(viewport.calcViewX(@intFromFloat(width))));
-            const viewY = @as(f32, @floatFromInt(viewport.calcViewY(@intFromFloat(height))));
-            const viewWidth = @as(f32, @floatFromInt(viewport.calcViewWidth(@intFromFloat(width))));
-            const viewHeight = @as(f32, @floatFromInt(viewport.calcViewHeight(@intFromFloat(height))));
+            const viewX = @trunc(width * viewport.areaX);
+            const viewY = @trunc(height * viewport.areaY);
+            const viewWidth = @trunc(width * viewport.areaWidth);
+            const viewHeight = @trunc(height * viewport.areaHeight);
 
             drawList.addRect(.{
                 .pmin = .{ viewX, viewY },
@@ -186,21 +186,20 @@ pub const UiSys = struct {
                 .thickness = 1.0,
             });
 
-            for (viewport.outputTuples.constSlice(), 0..) |outputTuple, i| {
-                const passHeight = 100 + (i * 20);
-                const castedHeight: f32 = @floatFromInt(passHeight);
-
+            var textY = viewY + 100.0;
+            for (viewport.outputTuples.constSlice()) |outputTuple| {
                 drawList.addTextUnformatted(
-                    .{ viewX + 10, viewY + castedHeight },
+                    .{ viewX + 10, textY },
                     zgui.colorConvertFloat4ToU32(.{ 0.9, 0.8, 0.7, 1.0 }),
                     outputTuple.passName.get(),
                 );
-                const passNameLen: f32 = @floatFromInt(outputTuple.passName.len);
+                const passNameLen: f32 = outputTuple.passName.len;
                 drawList.addTextUnformatted(
-                    .{ viewX + 10 + (passNameLen * 8), viewY + castedHeight },
+                    .{ viewX + 10 + (passNameLen * 8), textY },
                     zgui.colorConvertFloat4ToU32(.{ 0.7, 0.8, 0.9, 1.0 }),
                     outputTuple.texName.get(),
                 );
+                textY += 20.0;
             }
 
             // Viewport Name

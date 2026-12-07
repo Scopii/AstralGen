@@ -133,7 +133,7 @@ pub const RenderNode = union(enum) {
     setViewport: struct { x: f32, y: f32, width: f32, height: f32 },
     setViewportFromTex: TexId,
     setViewportFromOutput: void,
-    setScissor: struct { x: f32, y: f32, width: f32, height: f32 },
+    setScissor: struct { x: i32, y: i32, width: u32, height: u32 },
     setScissorFromTex: TexId,
     setScissorFromOutput: void,
 

@@ -30,7 +30,7 @@ pub fn SimpleMap(comptime ItemType: type, comptime capacity: u32, comptime keyTy
         items: [capacity]ItemType = undefined,
 
         inline fn toRaw(key: keyType) RawKey {
-            return if (@typeInfo(keyType) == .@"enum") @intFromEnum(key) else key;
+            return if (@typeInfo(keyType) == .@"enum") @backingInt(key) else key;
         }
 
         pub fn upsert(self: *Self, key: keyType, item: ItemType) void {

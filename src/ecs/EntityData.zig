@@ -37,7 +37,7 @@ pub const EntityData = struct {
         });
 
         self.renderables.upsert(entityId.val(), .{
-            .sdfId = @enumFromInt(rng.intRangeFixed(u32, 0, 2)),
+            .sdfId = @fromBackingInt(rng.intRangeFixed(u32, 0, 2)),
             .colorR = rng.floatFixed(f32),
             .colorG = rng.floatFixed(f32),
             .colorB = rng.floatFixed(f32),

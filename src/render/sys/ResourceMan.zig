@@ -176,5 +176,5 @@ pub fn convertToByteSlice(data: anytype) ![]const u8 {
 
 pub fn typeName(comptime T: type) []const u8 {
     const name = @typeName(T);
-    return if (std.mem.lastIndexOfScalar(u8, name, '.')) |i| name[i + 1 ..] else name;
+    return if (std.mem.findScalarLast(u8, name, '.')) |i| name[i + 1 ..] else name;
 }

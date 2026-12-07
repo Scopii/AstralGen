@@ -15,19 +15,21 @@ pub const Viewport = struct {
 
     outputTuples: FixedList(struct { texName: String(30, "NO_COMPOSITE_TEX_NAME"), passName: String(30, "NO_COMPOSITE_PASS_NAME") }, rc.MAX_COMPOSITES_PER_VIEWPORT) = .{},
 
-    pub fn calcViewWidth(self: *const Viewport, swapchainWidth: u32) u32 {
-        return @intFromFloat(@as(f32, @floatFromInt(swapchainWidth)) * self.areaWidth);
-    }
+    pub const PixelRect = struct {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+    };
 
-    pub fn calcViewHeight(self: *const Viewport, swapchainHeight: u32) u32 {
-        return @intFromFloat(@as(f32, @floatFromInt(swapchainHeight)) * self.areaHeight);
-    }
-
-    pub fn calcViewX(self: *const Viewport, swapchainWidth: u32) i32 {
-        return @intFromFloat(@as(f32, @floatFromInt(swapchainWidth)) * self.areaX);
-    }
-
-    pub fn calcViewY(self: *const Viewport, swapchainHeight: u32) i32 {
-        return @intFromFloat(@as(f32, @floatFromInt(swapchainHeight)) * self.areaY);
+    pub fn calcPixelRect(self: *const Viewport, extentWidth: u32, extentHeight: u32) PixelRect {
+        const w: f32 = @floatFromInt(extentWidth);
+        const h: f32 = @floatFromInt(extentHeight);
+        return .{
+            .x = @trunc(w * self.areaX),
+            .y = @trunc(h * self.areaY),
+            .width = @trunc(w * self.areaWidth),
+            .height = @trunc(h * self.areaHeight),
+        };
     }
 };
