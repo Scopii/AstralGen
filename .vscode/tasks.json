@@ -22,7 +22,7 @@
         {
             "label": "Compile Errors only",
             "type": "shell",
-            "command": "zig build check --watch --error-style minimal_clear",
+            "command": "zig build check -fincremental --watch --error-style minimal_clear",
             "group": {
                 "kind": "build",
                 "isDefault": true

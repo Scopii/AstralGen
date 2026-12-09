@@ -18,16 +18,22 @@ pub fn build(b: *std.Build) void {
     });
     const c_module = c_translate.mod;
 
-    const exe = b.addExecutable(.{
-        .name = "AstralGen",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
+    const root_mod = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
     });
 
-    check.dependOn(&exe.step);
+    const exe = b.addExecutable(.{
+        .name = "AstralGen",
+        .root_module = root_mod,
+    });
+
+    const exe_check = b.addExecutable(.{
+        .name = "AstralGen",
+        .root_module = root_mod,
+    });
+    check.dependOn(&exe_check.step);
 
     exe.root_module.addImport("c", c_module);
 

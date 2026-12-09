@@ -51,12 +51,12 @@ pub fn getShaderBit(stageEnum: vhE.ShaderStage) vk.VkShaderStageFlagBits {
     };
 }
 
-pub fn check(result: vk.VkResult, comptime msg: []const u8) !void {
+pub fn check(result: vk.VkResult, msg: []const u8) !void {
     if (result == vk.VK_SUCCESS) return;
     try errorHandle(result, msg);
 }
 
-fn errorHandle(result: vk.VkResult, comptime msg: []const u8) !void {
+fn errorHandle(result: vk.VkResult, msg: []const u8) !void {
     switch (result) {
         vk.VK_TIMEOUT => std.log.err("{s} - Timeout", .{msg}),
         vk.VK_ERROR_OUT_OF_HOST_MEMORY => std.log.err("{s} - Out of Memory", .{msg}),
