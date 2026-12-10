@@ -36,3 +36,18 @@ pub const CompositePushData = extern struct {
     dstWidth: u32,
     dstHeight: u32,
 };
+
+// pub const GpuFrameData = extern struct {
+//     runtime: f32,
+//     deltaTime: f32,
+// };
+
+// pub const RootPushData = extern struct {
+//     frameDesc: u32,
+//     viewBufDesc: u32,
+//     viewIndex: u32,
+//     passBufDesc: u32,
+//     outputWidth: u32,
+//     outputHeight: u32,
+//     stageWordOffsets: [3]u32,
+// };

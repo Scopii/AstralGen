@@ -166,6 +166,20 @@ pub const DescriptorMan = struct {
         };
     }
 
+    // pub fn writeSimpleBufferDescriptor(self: *DescriptorMan, gpi: vk.VkDevice, gpuAddress: u64, size: u64, descType: vk.VkDescriptorType, buffer: *SimpleBuffer) !void {
+    //     if (buffer.descIndex == null) buffer.descIndex = try self.getFreeDescriptorIndex();
+    //     const descIndex = buffer.descIndex.?;
+
+    //     var devRange = vk.VkDeviceAddressRangeEXT{ .address = gpuAddress, .size = size };
+    //     const descInfo = vk.VkResourceDescriptorInfoEXT{
+    //         .sType = vk.VK_STRUCTURE_TYPE_RESOURCE_DESCRIPTOR_INFO_EXT,
+    //         .type = descType,
+    //         .data = .{ .pAddressRange = &devRange },
+    //     };
+    //     var hostRange = self.createHostAddressRange(descIndex);
+    //     try vhF.check(vkFn.vkWriteResourceDescriptorsEXT.?(gpi, 1, &descInfo, &hostRange), "Failed to write system buffer descriptor");
+    // }
+
     pub fn queueTextureDescriptor(self: *DescriptorMan, texture: *Texture) !void {
         const subRange = vhF.createSubresourceRange(texture.typ.getImageAspectFlags(), 0, 1, 0, 1);
 

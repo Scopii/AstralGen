@@ -7,6 +7,13 @@ pub fn FixedList(comptime ItemType: type, comptime capacity: usize) type {
         buffer: [capacity]ItemType = undefined,
         len: std.math.IntFittingRange(0, capacity) = 0,
 
+        pub fn fromSlice(items: []const ItemType) Self {
+            std.debug.assert(items.len <= capacity);
+            var list: Self = .{};
+            list.appendSliceAssumeCapacity(items);
+            return list;
+        }
+
         pub fn appendSlice(self: *Self, items: []const ItemType) !void {
             if (self.len + items.len > capacity) return error.ListFull;
             @memcpy(self.buffer[self.len .. items.len + self.len], items);

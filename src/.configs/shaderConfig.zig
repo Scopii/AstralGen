@@ -1,3 +1,4 @@
+const ShaderSlot = @import("../shader/ShaderDef.zig").ShaderSlot;
 const ShaderDef = @import("../shader/ShaderDef.zig").ShaderDef;
 
 // Shader Compilation
@@ -10,50 +11,61 @@ pub const SHADER_MAX = 64;
 // Paths
 pub const ROOT_PATH: []const u8 = "../..";
 pub const SHADER_PATH: []const u8 = "src/.assets/passes";
+pub const GENERATED_SHADER_SUBDIR: []const u8 = ".generated";
 pub const SPRV_PATH: []const u8 = "zig-out/shaders";
 
 // Shaders
-pub const quantComp = ShaderDef.init(.comp, "quant/comp.slang", "quantComp.spv");
-pub const quantGrid = ShaderDef.init(.meshNoTask, "quant/mesh.slang", "quantMesh.spv");
-pub const quantPlane = ShaderDef.init(.meshNoTask, "quant/mesh2.slang", "quantMesh2.spv");
-pub const frustumMesh = ShaderDef.init(.meshNoTask, "quant/frustumMesh.slang", "frustumMesh.spv");
-pub const quantFrag = ShaderDef.init(.frag, "quant/frag.slang", "quantFrag.spv");
+pub const quantComp = ShaderDef.init(.comp, "quant/comp.slang", "quantComp.spv", &.{
+    ShaderSlot.initBuf("indirectBuf", .StorageReadWrite, "IndirectCommand"),
+    ShaderSlot.initBuf("entityBuf", .StorageRead, "Object"),
+});
 
-pub const editorGridMesh = ShaderDef.init(.meshNoTask, "editorGrid/mesh.slang", "editorGridMesh.spv");
-pub const editorGridFrag = ShaderDef.init(.frag, "editorGrid/frag.slang", "editorGridFrag.spv");
+pub const quantGrid = ShaderDef.init(.meshNoTask, "quant/mesh.slang", "quantMesh.spv", &.{
+    ShaderSlot.initBuf("viewCam", .UniformRead, "CameraData"),
+    ShaderSlot.initBuf("renderCam", .UniformRead, "CameraData"),
+});
 
-pub const compRayMarch = ShaderDef.init(.comp, "compTest/comp.slang", "t1Comp.spv");
+pub const quantPlane = ShaderDef.init(.meshNoTask, "quant/mesh2.slang", "quantMesh2.spv", &.{
+    ShaderSlot.initBuf("viewCam", .UniformRead, "CameraData"),
+    ShaderSlot.initBuf("renderCam", .UniformRead, "CameraData"),
+});
 
-pub const imguiVert = ShaderDef.init(.vert, "Imgui/vertex.slang", "imguiVertex.spv");
-pub const imguiFrag = ShaderDef.init(.frag, "Imgui/frag.slang", "imguiFrag.spv");
+pub const frustumMesh = ShaderDef.init(.meshNoTask, "quant/frustumMesh.slang", "frustumMesh.spv", &.{
+    ShaderSlot.initBuf("renderCam", .UniformRead, "CameraData"),
+    ShaderSlot.initBuf("viewCam", .UniformRead, "CameraData"),
+});
 
-pub const depthViewComp = ShaderDef.init(.comp, "depthView/reverseZcomp.slang", "depthViewComp.spv");
-pub const compositeVert = ShaderDef.init(.vert, "composite/vert.slang", "compositeVert.spv");
-pub const compositeFrag = ShaderDef.init(.frag, "composite/frag.slang", "compositeFrag.spv");
+pub const quantFrag = ShaderDef.init(.frag, "quant/frag.slang", "quantFrag.spv", &.{
+    ShaderSlot.initColorOut("ColorTex", 0),
+});
 
-// OLD SHADERS //
+pub const editorGridMesh = ShaderDef.init(.meshNoTask, "editorGrid/mesh.slang", "editorGridMesh.spv", &.{
+    ShaderSlot.initBuf("cam", .UniformRead, "CameraData"),
+});
 
-// pub const cullTestComp = ShaderDef.init(20, .comp, "cullTest/comp.slang", "cullTestComp.spv");
-// pub const cullTestMesh = ShaderDef.init(22, .meshNoTask, "cullTest/mesh.slang", "cullTestMesh.spv");
-// pub const cullTestFrag = ShaderDef.init(24, .frag, "cullTest/frag.slang", "cullTestFrag.spv");
+pub const editorGridFrag = ShaderDef.init(.frag, "editorGrid/frag.slang", "editorGridFrag.spv", &.{
+    ShaderSlot.initBuf("cam", .UniformRead, "CameraData"),
+    ShaderSlot.initColorOut("ColorTex", 0),
+    ShaderSlot.initDepthOut("DepthTex"),
+});
 
-// pub const t1Comp = ShaderInf.init(0, .comp, "compTest/comp.slang", "t1Comp.spv");
+pub const compRayMarch = ShaderDef.init(.comp, "compTest/comp.slang", "t1Comp.spv", &.{
+    ShaderSlot.initBuf("objectBuffer", .StorageRead, "Object"),
+    ShaderSlot.initBuf("cam", .UniformRead, "CameraData"),
+    ShaderSlot.initTex("renderImg", .StorageWrite, "float4"),
+    ShaderSlot.initBuf("readback", .StorageWrite, "ReadbackData"),
+    ShaderSlot.initTex("debugTex", .SampledRead, "float4"),
+});
 
-// pub const t2Vert = ShaderInf.init(1, .vert, "grapTest/vert.slang", "t2Vert.spv");
-// pub const t2Frag = ShaderInf.init(2, .frag, "grapTest/frag.slang", "t2Frag.spv");
+pub const depthViewComp = ShaderDef.init(.comp, "depthView/reverseZcomp.slang", "depthViewComp.spv", &.{
+    ShaderSlot.initTex("outImg", .StorageWrite, "float4"),
+    ShaderSlot.initTex("depthTex", .SampledRead, "float4"),
+    ShaderSlot.initBuf("cam", .UniformRead, "CameraData"),
+});
 
-// pub const t3Mesh = ShaderInf.init(3, .meshNoTask, "meshTest/mesh.slang", "t3Mesh.spv");
-// pub const t3Frag = ShaderInf.init(4, .frag, "meshTest/frag.slang", "t3Frag.spv");
+// Built-in renderer shaders (use dedicated inline push constants)
+pub const imguiVert = ShaderDef.init(.vert, "Imgui/vertex.slang", "imguiVertex.spv", &.{});
+pub const imguiFrag = ShaderDef.init(.frag, "Imgui/frag.slang", "imguiFrag.spv", &.{});
 
-// pub const t4Task = ShaderInf.init(5, .task, "taskTest/task.slang", "t4Task.spv");
-// pub const t4Mesh = ShaderInf.init(6, .mesh, "taskTest/mesh.slang", "t4Mesh.spv");
-// pub const t4Frag = ShaderInf.init(7, .frag, "taskTest/frag.slang", "t4Frag.spv");
-
-// pub const gridTask = ShaderInf.init(8, .task, "gridTest/task.slang", "gridTask.spv");
-// pub const gridMesh = ShaderInf.init(9, .mesh, "gridTest/mesh.slang", "gridMesh.spv");
-// pub const gridFrag = ShaderInf.init(10, .frag, "gridTest/frag.slang", "gridFrag.spv");
-
-// pub const indirectComp = ShaderInf.init(11, .comp, "indirectTest/comp.slang", "indirectComp.spv");
-// pub const indirectTask = ShaderInf.init(12, .task, "indirectTest/task.slang", "indirectTask.spv");
-// pub const indirectMesh = ShaderInf.init(13, .mesh, "indirectTest/mesh.slang", "indirectMesh.spv");
-// pub const indirectFrag = ShaderInf.init(14, .frag, "indirectTest/frag.slang", "indirectFrag.spv");
+pub const compositeVert = ShaderDef.init(.vert, "composite/vert.slang", "compositeVert.spv", &.{});
+pub const compositeFrag = ShaderDef.init(.frag, "composite/frag.slang", "compositeFrag.spv", &.{});

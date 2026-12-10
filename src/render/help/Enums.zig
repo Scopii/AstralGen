@@ -352,6 +352,57 @@ pub const PipeAccess = enum {
     }
 };
 
+pub const PipeStageMask = struct {
+    bits: vk.VkPipelineStageFlags2 = 0,
+
+    pub fn fromStage(stage: PipeStage) PipeStageMask {
+        return .{ .bits = stage.toVkFlag() };
+    }
+
+    pub fn merge(self: *PipeStageMask, other: PipeStageMask) void {
+        self.bits |= other.bits;
+    }
+
+    pub fn toVkFlag(self: PipeStageMask) vk.VkPipelineStageFlags2 {
+        return self.bits;
+    }
+};
+
+pub const PipeAccessMask = struct {
+    bits: vk.VkAccessFlags2 = 0,
+
+    pub fn fromAccess(access: PipeAccess) PipeAccessMask {
+        return .{ .bits = access.toVkFlag() };
+    }
+
+    pub fn merge(self: *PipeAccessMask, other: PipeAccessMask) void {
+        self.bits |= other.bits;
+    }
+
+    pub fn toVkFlag(self: PipeAccessMask) vk.VkAccessFlags2 {
+        return self.bits;
+    }
+
+    pub fn writeOnlyBits(self: PipeAccessMask) vk.VkAccessFlags2 {
+        const writeMask: vk.VkAccessFlags2 =
+            vk.VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
+            vk.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+            vk.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
+            vk.VK_ACCESS_2_TRANSFER_WRITE_BIT |
+            vk.VK_ACCESS_2_HOST_WRITE_BIT |
+            vk.VK_ACCESS_2_MEMORY_WRITE_BIT;
+        return self.bits & writeMask;
+    }
+
+    pub fn isWrite(self: PipeAccessMask) bool {
+        return self.writeOnlyBits() != 0;
+    }
+
+    pub fn isReadOnly(self: PipeAccessMask) bool {
+        return self.bits != 0 and self.writeOnlyBits() == 0;
+    }
+};
+
 pub const ShaderStage = enum {
     comp,
     vert,
@@ -362,4 +413,24 @@ pub const ShaderStage = enum {
     meshWithTask,
     meshNoTask,
     frag,
+
+    pub fn toPipeStage(self: ShaderStage) PipeStage {
+        return switch (self) {
+            .comp => .Compute,
+            .vert => .Vertex,
+            .task => .Task,
+            .meshWithTask, .meshNoTask => .Mesh,
+            .frag => .Fragment,
+        };
+    }
+
+    // Mutually exclusive slot index per active shader combination:
+    // 0 = task, 1 = vert/mesh/comp, 2 = frag
+    pub fn toParamSlotIndex(self: ShaderStage) u8 {
+        return switch (self) {
+            .task => 0,
+            .vert, .meshWithTask, .meshNoTask, .comp => 1,
+            .frag => 2,
+        };
+    }
 };

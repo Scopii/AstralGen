@@ -57,6 +57,16 @@ pub const Vma = struct {
         return buf;
     }
 
+    // pub fn allocHostMappedBuffer(self: *const Vma, size: vk.VkDeviceSize, bufUse: vk.VkBufferUsageFlags) !SimpleBuffer {
+    //     const allocFlags = vk.VMA_ALLOCATION_CREATE_MAPPED_BIT | vk.VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+    //     return try self.allocBuffer(size, bufUse | vk.VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, vk.VMA_MEMORY_USAGE_CPU_TO_GPU, allocFlags);
+    // }
+
+    // pub fn flushAllocation(self: *const Vma, allocation: vk.VmaAllocation, offset: vk.VkDeviceSize, size: vk.VkDeviceSize) !void {
+    //     if (size == 0) return;
+    //     try vhF.check(vk.vmaFlushAllocation(self.handle, allocation, offset, size), "Failed to flush VMA allocation");
+    // }
+
     pub fn printMemoryInfo(self: *const Vma, allocation: vk.VmaAllocation) void {
         var allocInf: vk.VmaAllocationInfo = undefined;
         vk.vmaGetAllocationInfo(self.handle, allocation, &allocInf);

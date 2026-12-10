@@ -348,3 +348,47 @@ pub const PassDefinition = struct {
     //     if (counts.vertAttributes > 16) return error.GraphicsPassHasTooManyVertAttributes;
     // }
 };
+
+// pub const SlotBinding = union(enum) {
+//     unbound: void,
+//     buf: struct { res: BufPassId, from: ?GraphPassId = null },
+//     tex: struct { res: TexPassId, from: ?GraphPassId = null },
+//     colorAtt: struct { res: TexPassId, from: ?GraphPassId = null, clear: ?ClearColor = null },
+//     depthStencilAtt: struct { res: TexPassId, from: ?GraphPassId = null, clear: ?ClearDepthStencil = null },
+// };
+
+// pub const SlotBindInput = struct {
+//     slot: []const u8,
+//     binding: SlotBinding,
+
+//     pub fn buf(slot: []const u8, res: BufPassId, from: ?GraphPassId) SlotBindInput {
+//         return .{ .slot = slot, .binding = .{ .buf = .{ .res = res, .from = from } } };
+//     }
+
+//     pub fn tex(slot: []const u8, res: TexPassId, from: ?GraphPassId) SlotBindInput {
+//         return .{ .slot = slot, .binding = .{ .tex = .{ .res = res, .from = from } } };
+//     }
+
+//     pub fn color(slot: []const u8, res: TexPassId, from: ?GraphPassId, clear: ?ClearColor) SlotBindInput {
+//         return .{ .slot = slot, .binding = .{ .colorAtt = .{ .res = res, .from = from, .clear = clear } } };
+//     }
+
+//     pub fn depth(slot: []const u8, res: TexPassId, from: ?GraphPassId, clear: ?ClearDepthStencil) SlotBindInput {
+//         return .{ .slot = slot, .binding = .{ .depthStencilAtt = .{ .res = res, .from = from, .clear = clear } } };
+//     }
+// };
+
+// pub const GraphPass = struct {
+//     passDefId: PassDefId,
+//     bindings: [rc.MAX_PASS_SLOTS]SlotBinding = @splat(.unbound),
+//     orderDeps: FixedList(GraphPassId, rc.MAX_PASS_ORDER_DEPS) = .{},
+
+//     pub fn getOutputTex(self: *const GraphPass, passDef: *const PassDef) ?TexPassId {
+//         const outIdx = passDef.outputSlotIdx orelse return null;
+//         return switch (self.bindings[outIdx]) {
+//             .tex => |t| t.res,
+//             .colorAtt => |c| c.res,
+//             else => null,
+//         };
+//     }
+// };

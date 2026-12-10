@@ -44,6 +44,7 @@ pub const COMPOSITE_DEBUG = false;
 
 // Frame Graph and Pass System
 pub const PASS_MAX = 32;
+pub const MAX_SHADER_SLOTS = 16;
 pub const MAX_PASS_ATTRIBUTES = 40;
 pub const PASS_EXTRACTION_DEBUG = false;
 
