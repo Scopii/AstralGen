@@ -9,7 +9,17 @@ const std = @import("std");
 
 pub const Window = struct {
     pub const WindowState = enum { active, inactive, needCreation, needUpdate, needDelete, needInactive, needActive };
+    pub const UiTags = packed struct {
+        DemoUi: bool = false,
+        BaseUi: bool = false,
+        PassInfo: bool = false,
+        ShaderPassEditor: bool = false,
+        RenderGraphEditor: bool = false,
+        Profiler: bool = false,
+    };
+
     name: String(30, "NO_WINDOW_NAME"),
+    uiTag: UiTags,
     handle: *sdl.SDL_Window,
     state: WindowState = .needCreation,
     extent: vk.VkExtent2D,
@@ -18,7 +28,7 @@ pub const Window = struct {
     relativeMouse: bool = false,
     viewIds: FixedList(ViewportId, rc.MAX_VIEWPORTS_PER_WINDOW) = .{},
 
-    pub fn init(windowProps: sdl.SDL_PropertiesID, extent: vk.VkExtent2D, resizeTex: bool, viewIds: []const ViewportId, name: []const u8) !Window {
+    pub fn init(windowProps: sdl.SDL_PropertiesID, extent: vk.VkExtent2D, resizeTex: bool, viewIds: []const ViewportId, name: []const u8, uiTag: UiTags) !Window {
         const winHandle = sdl.SDL_CreateWindowWithProperties(windowProps) orelse {
             std.log.err("SDL_CreateWindowWithProperties failed: {s}\n", .{sdl.SDL_GetError()});
             return error.WindowInitFailed;
@@ -27,6 +37,7 @@ pub const Window = struct {
 
         var window = Window{
             .name = try .string(name),
+            .uiTag = uiTag,
             .handle = winHandle,
             .extent = extent,
             .id = .id(windowId),

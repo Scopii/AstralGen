@@ -57,13 +57,19 @@ pub const CmdRecorder = struct {
 
     state: CmdState = .{}, // Per Pass State
 
+    timestampPeriod: f32,
+
     pub fn init(alloc: Allocator, context: *const Context) !CmdRecorder {
+        var props: vk.VkPhysicalDeviceProperties = undefined;
+        vk.vkGetPhysicalDeviceProperties(context.gpu, &props);
+
         return .{
             .alloc = alloc,
             .gpi = context.gpi,
             .cmdMan = try CmdManager.init(alloc, context, rc.MAX_IN_FLIGHT),
             .imgBarriers = try std.ArrayList(vk.VkImageMemoryBarrier2).initCapacity(alloc, rc.MAX_PASS_ATTRIBUTES),
             .bufBarriers = try std.ArrayList(vk.VkBufferMemoryBarrier2).initCapacity(alloc, rc.MAX_PASS_ATTRIBUTES),
+            .timestampPeriod = props.limits.timestampPeriod,
         };
     }
 
@@ -84,18 +90,11 @@ pub const CmdRecorder = struct {
 
     pub fn recordFrame(self: *CmdRecorder, renderNodes: *const RenderNodeRing, flightId: u8, frame: u64, swapMan: *SwapchainMan, resMan: *ResourceMan, shaderMan: *ShaderManager, _: bool, pushData: []const u8) !*Cmd {
         var cmd = try self.cmdMan.getCmd(flightId);
+
+        try cmd.printLastTimeResults(self.gpi, self.timestampPeriod);
+        try cmd.printLastStatsResults(self.gpi);
+
         try cmd.begin(flightId, frame);
-
-        if (self.useGpuTimers == true and frame % rc.GPU_QUERY_INTERVAL == 0) try cmd.enableTimeQuerys(self.gpi) else cmd.disableTimeQuerys(self.gpi);
-        cmd.resetTimeQuerys();
-
-        if (self.useGpuStats == true and frame % rc.GPU_QUERY_INTERVAL == 0) try cmd.enableStatsQuerys(self.gpi) else cmd.disableStatsQuerys(self.gpi);
-        cmd.resetStatsQuerys();
-
-        const timeId = cmd.startTimer(.None, "Descriptor Heap Bind", .Other);
-        cmd.bindDescriptorHeap(resMan.descMan.descHeap.gpuAddress, resMan.descMan.descHeap.size, resMan.descMan.driverReservedSize);
-        cmd.bindSamplerHeap(resMan.descMan.samplerHeap.gpuAddress, resMan.descMan.samplerHeap.size, resMan.descMan.samplerReservedSize);
-        cmd.endTimer(.AllCmds, timeId);
 
         try self.recordNodes(cmd, renderNodes, resMan, shaderMan, swapMan, pushData);
 
@@ -169,6 +168,17 @@ pub const CmdRecorder = struct {
                 .passPrint => {},
                 .compositePrint => {},
                 .uiPrint => {},
+
+                .recordCmdSetup => {
+                    if (self.useGpuTimers == true and cmd.frame % rc.GPU_QUERY_INTERVAL == 0) try cmd.enableTimeQuerys(self.gpi) else cmd.disableTimeQuerys(self.gpi);
+                    cmd.resetTimeQuerys();
+
+                    if (self.useGpuStats == true and cmd.frame % rc.GPU_QUERY_INTERVAL == 0) try cmd.enableStatsQuerys(self.gpi) else cmd.disableStatsQuerys(self.gpi);
+                    cmd.resetStatsQuerys();
+
+                    cmd.bindDescriptorHeap(resMan.descMan.descHeap.gpuAddress, resMan.descMan.descHeap.size, resMan.descMan.driverReservedSize);
+                    cmd.bindSamplerHeap(resMan.descMan.samplerHeap.gpuAddress, resMan.descMan.samplerHeap.size, resMan.descMan.samplerReservedSize);
+                },
 
                 .recordTransfers => try self.recordTransfers(cmd, resMan),
 
@@ -361,7 +371,7 @@ pub const CmdRecorder = struct {
                 .setColorAtt => |setColorAtt| {
                     const tex = try resMan.getTex(setColorAtt.texId);
                     const colorAtt = try createColorAtt(tex.view, tex.typ, setColorAtt.clear);
-                    
+
                     self.state.colorAtts.append(colorAtt) catch return error.CmdStateColorAttsFull;
                 },
                 .setDepthStencilAtt => |depthStencil| {

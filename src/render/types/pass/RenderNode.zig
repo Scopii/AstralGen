@@ -91,6 +91,8 @@ pub const RenderNode = union(enum) {
     compositePrint: String(30, "NO_COMPOSITE_NAME"),
     uiPrint: String(30, "NO_UI_NAME"),
 
+    recordCmdSetup: void,
+
     recordTransfers: void,
 
     // Graph Commands

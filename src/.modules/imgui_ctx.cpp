@@ -28,4 +28,9 @@ extern "C"
     {
         return ImGui::GetIO().Fonts;
     }
+
+    float igui_get_mouse_wheel(void)
+    {
+        return ImGui::GetIO().MouseWheel;
+    }
 }

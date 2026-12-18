@@ -5,7 +5,7 @@ fn FindSmallestIntType(number: usize) type {
     return std.math.IntFittingRange(0, number);
 }
 
-pub fn KeyPool(comptime Keytyype: type, comptime capacity: u32) type {
+pub fn KeyPool(comptime KeyType: type, comptime capacity: u32) type {
     const smallKeyType = FindSmallestIntType(capacity);
     const indexType = FindSmallestIntType(capacity + 1);
 
@@ -14,7 +14,7 @@ pub fn KeyPool(comptime Keytyype: type, comptime capacity: u32) type {
         nextId: indexType = 0,
         freeList: FixedList(smallKeyType, capacity) = .{},
 
-        pub fn reserveKey(self: *Self) Keytyype {
+        pub fn reserveKey(self: *Self) KeyType {
             std.debug.assert(self.nextId < capacity or self.freeList.len > 0);
             if (self.freeList.pop()) |key| {
                 return @intCast(key);
@@ -28,12 +28,12 @@ pub fn KeyPool(comptime Keytyype: type, comptime capacity: u32) type {
             return self.nextId >= capacity and self.freeList.len == 0;
         }
 
-        pub fn tryReserveKey(self: *Self) ?Keytyype {
+        pub fn tryReserveKey(self: *Self) ?KeyType {
             if (self.isFull()) return null;
             return self.reserveKey();
         }
 
-        pub fn freeKey(self: *Self, key: Keytyype) void {
+        pub fn freeKey(self: *Self, key: KeyType) void {
             std.debug.assert(@as(u32, @intCast(key)) < capacity);
             self.freeList.appendAssumeCapacity(@intCast(key));
         }

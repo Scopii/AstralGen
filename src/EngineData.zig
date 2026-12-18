@@ -1,5 +1,9 @@
 pub const EngineData = struct {
-    ui: @import("ui/UiData.zig").UiData = .{},
+    ui: @import("ui/Ui.zig").UiData = .{},
+    passInspector: @import("passInspector/PassInspector.zig").PassInspectorData = .{},
+    profiler: @import("profiler/Profiler.zig").ProfilerData = .{},
+    shaderPassEditor: @import("shaderPassEditor/ShaderPassEditor.zig").ShaderPassEditorData = .{},
+    renderGraphEditor: @import("renderGraphEditor/RenderGraphEditor.zig").RenderGraphEditorData = .{},
     time: @import("time/TimeData.zig").TimeData = .{},
     input: @import("input/InputData.zig").InputData = .{},
     entityData: @import("ecs/EntityData.zig").EntityData = .{},

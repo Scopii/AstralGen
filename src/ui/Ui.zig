@@ -2,16 +2,32 @@ const RenderAssignerQueue = @import("../renderAssigner/RenderAssignerQueue.zig")
 const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
 const UiNode = @import("../render/types/pass/RenderNode.zig").UiNode;
 const TexPassId = @import("../renderGraph/components.zig").TexPassId;
+const FixedList = @import("../.structures/FixedList.zig").FixedList;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const EngineData = @import("../EngineData.zig").EngineData;
 const Window = @import("../window/Window.zig").Window;
 const rc = @import("../.configs/renderConfig.zig");
-const UiData = @import("UiData.zig").UiData;
 const zgui = @import("zgui");
 const std = @import("std");
 const ig = @import("c");
 
 extern fn ImGui_ImplSDL3_InitForVulkan(window: *const anyopaque) bool;
 extern fn ImGui_ImplSDL3_Shutdown() void;
+
+pub const UiData = struct {
+    pub const UiNodes = FixedList(UiNode, 64);
+    pub const UiDraws = FixedList(UiNode.UiDraw, 1024);
+    pub const UiWindow = struct { context: *anyopaque, hostOpen: bool = false, useTabs: bool = false, tabBarOpen: bool = false };
+
+    uiWindows: LinkedMap(UiWindow, rc.MAX_WINDOWS, u32, rc.MAX_WINDOWS + 32) = .{},
+    initialized: bool = false,
+    baseContext: ?*anyopaque = null,
+    fontAtlas: ?*anyopaque = null,
+    contexts: LinkedMap(*anyopaque, rc.MAX_WINDOWS, u32, rc.MAX_WINDOWS + 32) = .{},
+
+    uiNodes: UiNodes = .{},
+    uiDraws: UiDraws = .{},
+};
 
 pub const UiSys = struct {
     pub fn init(ui: *UiData, memoryMan: *MemoryManager) !void {
@@ -28,22 +44,107 @@ pub const UiSys = struct {
         ui.initialized = true;
     }
 
-    pub fn update(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+    pub fn beginFrames(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         ui.uiNodes.clear();
         ui.uiDraws.clear();
+        if (!ui.initialized or !data.window.uiActive) return;
 
-        if (data.window.uiActive) {
-            try processTextures(ui, assignerQueue, memoryMan);
-            for (data.window.activeWindows.constSlice()) |*window| buildWindowUi(window, ui, data, data.time.deltaTime);
-            try extractDrawData(ui, data, assignerQueue, memoryMan);
+        try processTextures(ui, assignerQueue, memoryMan);
+        const deltaTime: f32 = @as(f32, @floatFromInt(data.time.deltaTime)) * 1e-9;
+
+        for (data.window.activeWindows.constSlice()) |*window| {
+            // Create or Select Context
+            if (!ui.uiWindows.isKeyUsed(window.id.val())) {
+                const context = ig.igui_create_context(@ptrCast(ui.fontAtlas));
+                ui.uiWindows.upsert(window.id.val(), .{ .context = @ptrCast(context) });
+                ig.igui_set_current_context(@ptrCast(context));
+                if (!ImGui_ImplSDL3_InitForVulkan(window.handle)) unreachable;
+                zgui.io.setBackendFlags(.{ .renderer_has_textures = true, .renderer_has_vtx_offset = true });
+            } else selectWindow(ui, window);
+
+            const width: f32 = @floatFromInt(window.extent.width);
+            const height: f32 = @floatFromInt(window.extent.height);
+            zgui.io.setDisplaySize(width, height);
+            zgui.io.setDeltaTime(deltaTime);
+            zgui.newFrame();
+
+            // Count Tabbed UIs (Demo is standalone)
+            var tabTags = window.uiTag;
+            tabTags.DemoUi = false;
+            const tabbedCount = @popCount(@as(u6, @bitCast(tabTags)));
+
+            const uiWindow = ui.uiWindows.getPtrByKey(window.id.val());
+            uiWindow.hostOpen = tabbedCount > 0;
+            uiWindow.useTabs = tabbedCount > 1;
+            uiWindow.tabBarOpen = false;
+            if (!uiWindow.hostOpen) continue;
+
+            // Host Window
+            zgui.setNextWindowPos(.{ .x = 0.0, .y = 0.0 });
+            zgui.setNextWindowSize(.{ .w = width, .h = height });
+            zgui.pushStyleVar2f(.{ .idx = .window_padding, .v = .{ 0.0, 0.0 } });
+            zgui.pushStyleVar1f(.{ .idx = .window_border_size, .v = 0.0 });
+
+            const hostFlags: zgui.WindowFlags = .{ .no_move = true, .no_resize = true, .no_background = window.viewIds.len > 0, .no_title_bar = true };
+            const open = zgui.begin(window.name.getCString(), .{ .flags = hostFlags });
+            zgui.popStyleVar(.{ .count = 2 }); // Read at begin, popped so standalone windows don't inherit
+
+            // Tab Styles stay pushed until endFrames
+            zgui.pushStyleVar1f(.{ .idx = .tab_rounding, .v = 0.0 });
+            zgui.pushStyleVar1f(.{ .idx = .tab_bar_border_size, .v = 0.0 });
+            zgui.pushStyleColor4f(.{ .idx = .tab, .c = .{ 0.12, 0.13, 0.16, 1.0 } });
+            zgui.pushStyleColor4f(.{ .idx = .tab_hovered, .c = .{ 0.24, 0.27, 0.34, 1.0 } });
+            zgui.pushStyleColor4f(.{ .idx = .tab_selected, .c = .{ 0.20, 0.23, 0.30, 1.0 } });
+
+            if (open and uiWindow.useTabs) {
+                const barPos = zgui.getCursorScreenPos();
+                const barH = zgui.getFrameHeight();
+                zgui.getWindowDrawList().addRectFilled(.{
+                    .pmin = barPos,
+                    .pmax = .{ barPos[0] + width, barPos[1] + barH },
+                    .col = zgui.colorConvertFloat4ToU32(.{ 0.08, 0.09, 0.11, 0.85 }),
+                });
+                uiWindow.tabBarOpen = zgui.beginTabBar("##WindowTabs", .{});
+            }
         }
     }
 
-    fn processTextures(ui: *UiData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
-        if (!ui.initialized) return;
-        if (ui.contexts.getLen() == 0) return; // at least one window context to access shared atlas
+    pub fn endFrames(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+        if (!ui.initialized or !data.window.uiActive) return;
 
-        ig.igui_set_current_context(@ptrCast(ui.contexts.getConstItems()[0]));
+        for (data.window.activeWindows.constSlice()) |*window| {
+            selectWindow(ui, window);
+            const uiWindow = ui.uiWindows.getConstPtrByKey(window.id.val());
+
+            if (uiWindow.tabBarOpen) zgui.endTabBar();
+            if (uiWindow.hostOpen) {
+                zgui.popStyleColor(.{ .count = 3 });
+                zgui.popStyleVar(.{ .count = 2 });
+                zgui.end();
+            }
+            zgui.render();
+        }
+        try extractDrawData(ui, data, assignerQueue, memoryMan);
+    }
+
+    pub fn beginTab(ui: *const UiData, window: *const Window, name: [:0]const u8) bool {
+        const uiWindow = ui.uiWindows.getConstPtrByKey(window.id.val());
+        if (uiWindow.tabBarOpen) return zgui.beginTabItem(name, .{});
+        return !uiWindow.useTabs; // Single UI draws directly into host
+    }
+
+    pub fn endTab(ui: *const UiData, window: *const Window) void {
+        if (ui.uiWindows.getConstPtrByKey(window.id.val()).tabBarOpen) zgui.endTabItem();
+    }
+
+    pub fn selectWindow(ui: *const UiData, window: *const Window) void {
+        ig.igui_set_current_context(@ptrCast(ui.uiWindows.getByKey(window.id.val()).context));
+    }
+
+    fn processTextures(ui: *UiData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+        if (ui.uiWindows.getLen() == 0) return; // at least one window context to access shared atlas
+
+        ig.igui_set_current_context(@ptrCast(ui.uiWindows.getConstItems()[0].context));
         const texData = zgui.io.getFontsTexRef().tex_data orelse {
             std.debug.print("UI: texData is null\n", .{});
             return;
@@ -86,143 +187,14 @@ pub const UiSys = struct {
         }
     }
 
-    fn buildWindowUi(window: *const Window, ui: *UiData, data: *const EngineData, deltaTime: i128) void {
-        if (!ui.initialized) return;
-
-        if (!ui.contexts.isKeyUsed(window.id.val())) {
-            // New Context
-            const context = ig.igui_create_context(@ptrCast(ui.fontAtlas));
-            ui.contexts.upsert(window.id.val(), @ptrCast(context));
-            ig.igui_set_current_context(@ptrCast(context));
-            if (!ImGui_ImplSDL3_InitForVulkan(window.handle)) unreachable;
-            zgui.io.setBackendFlags(.{ .renderer_has_textures = true, .renderer_has_vtx_offset = true });
-        } else {
-            // Change Context
-            ig.igui_set_current_context(@ptrCast(ui.contexts.getByKey(window.id.val())));
-        }
-
-        zgui.io.setDisplaySize(@floatFromInt(window.extent.width), @floatFromInt(window.extent.height));
-        zgui.io.setDeltaTime(@as(f32, @floatFromInt(deltaTime)) * 1e-9);
-
-        zgui.newFrame();
-
-        drawBorderUi(window, data);
-        // drawSimpleWindowUi(window);
-
-        zgui.render();
-    }
-
-    fn drawSimpleWindowUi(window: *const Window) void {
-        var buf: [32]u8 = undefined;
-        const panelName = std.mem.printSentinel(&buf, "Window (ID {d})", .{window.id.val()}, 0) catch "";
-        if (zgui.begin(panelName, .{ .flags = .{ .no_background = true } })) {
-            zgui.text("This UI controls OS window {d}", .{window.id.val()});
-            if (zgui.button("Settings2", .{})) {
-                std.debug.print("Settings clicked on Window {}\n", .{window.id.val()});
-            }
-        }
-        zgui.end();
-    }
-
-    fn drawBorderUi(window: *const Window, data: *const EngineData) void {
-        const width: f32 = @floatFromInt(window.extent.width);
-        const height: f32 = @floatFromInt(window.extent.height);
-
-        const drawList = zgui.getForegroundDrawList();
-        drawList.addRect(.{
-            .pmin = .{ 0.0, 0.0 },
-            .pmax = .{ width, height },
-            .col = zgui.colorConvertFloat4ToU32(.{ 0.3, 0.3, 0.3, 1.0 }), // White
-            .thickness = 1.0,
-        });
-
-        zgui.setNextWindowPos(.{ .x = 0.0, .y = 0.0 }); // Top left of window
-        zgui.setNextWindowSize(.{ .w = width, .h = 0.0 }); // FUll Window Size
-
-        var flags: zgui.WindowFlags = .{};
-        flags.no_resize = true;
-        flags.no_move = true;
-        flags.no_background = true; // Opened Tab has no Background
-
-        var buf: [32]u8 = undefined;
-        const panelName = std.mem.printSentinel(&buf, "Window (ID {d})", .{window.id.val()}, 0) catch "";
-
-        // const style = zgui.getStyle();
-        // const activeColor = style.colors[@intFromEnum(zgui.StyleCol.title_bg)];
-        const activeColor = .{ 0.0, 0.0, 0.0, 0.5 };
-        zgui.pushStyleColor4f(.{ .idx = zgui.StyleCol.title_bg_active, .c = activeColor });
-        zgui.pushStyleColor4f(.{ .idx = zgui.StyleCol.title_bg_collapsed, .c = activeColor });
-        zgui.pushStyleColor4f(.{ .idx = zgui.StyleCol.title_bg, .c = activeColor });
-
-        zgui.pushStyleVar1f(.{ .idx = zgui.StyleVar.window_border_size, .v = 0.0 });
-
-        const transparent = .{ 0.0, 0.0, 0.0, 0.0 };
-        zgui.pushStyleColor4f(.{ .idx = zgui.StyleCol.nav_windowing_highlight, .c = transparent });
-
-        // Collapsible ImGui Window
-        if (zgui.begin(panelName, .{ .flags = flags })) {
-            zgui.text("This UI controls the entire OS window.", .{});
-
-            if (zgui.button("Settings", .{})) {
-                std.debug.print("Settings clicked on Window {}\n", .{window.id.val()});
-            }
-        }
-
-        // Viewports:
-        for (window.viewIds.constSlice()) |viewId| {
-            if (data.viewport.viewports.isKeyUsed(viewId) == false) continue;
-
-            const viewport = data.viewport.viewports.getConstPtrByKey(viewId);
-            // Viewport Border
-            const viewX = @trunc(width * viewport.areaX);
-            const viewY = @trunc(height * viewport.areaY);
-            const viewWidth = @trunc(width * viewport.areaWidth);
-            const viewHeight = @trunc(height * viewport.areaHeight);
-
-            drawList.addRect(.{
-                .pmin = .{ viewX, viewY },
-                .pmax = .{ viewX + viewWidth, viewY + viewHeight },
-                .col = zgui.colorConvertFloat4ToU32(.{ 0.3, 0.3, 0.3, 1.0 }),
-                .thickness = 1.0,
-            });
-
-            var textY = viewY + 100.0;
-            for (viewport.outputTuples.constSlice()) |outputTuple| {
-                drawList.addTextUnformatted(
-                    .{ viewX + 10, textY },
-                    zgui.colorConvertFloat4ToU32(.{ 0.9, 0.8, 0.7, 1.0 }),
-                    outputTuple.passName.get(),
-                );
-                const passNameLen: f32 = outputTuple.passName.len;
-                drawList.addTextUnformatted(
-                    .{ viewX + 10 + (passNameLen * 8), textY },
-                    zgui.colorConvertFloat4ToU32(.{ 0.7, 0.8, 0.9, 1.0 }),
-                    outputTuple.texName.get(),
-                );
-                textY += 20.0;
-            }
-
-            // Viewport Name
-            drawList.addTextUnformatted(
-                .{ viewX + 10, viewY + viewHeight - 20 },
-                zgui.colorConvertFloat4ToU32(.{ 0.8, 0.8, 0.8, 1.0 }),
-                viewport.name.get(),
-            );
-        }
-        zgui.end();
-        zgui.popStyleColor(.{ .count = 4 });
-        zgui.popStyleVar(.{ .count = 1 });
-    }
-
     fn extractDrawData(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         const arena = memoryMan.getGlobalArena();
 
         var totalVtxBytes: u32 = 0;
         var totalIdxBytes: u32 = 0;
 
-        for (data.window.activeWindows.constSlice()) |window| {
-            if (!ui.contexts.isKeyUsed(window.id.val())) continue;
-            ig.igui_set_current_context(@ptrCast(ui.contexts.getByKey(window.id.val())));
+        for (data.window.activeWindows.constSlice()) |*window| {
+            selectWindow(ui, window);
 
             const drawData = zgui.getDrawData();
             totalVtxBytes += @intCast(drawData.total_vtx_count * @sizeOf(zgui.DrawVert));
@@ -237,11 +209,9 @@ pub const UiSys = struct {
         var globalVtxOffset: i32 = 0;
         var globalIdxOffset: u32 = 0;
 
-        for (data.window.activeWindows.constSlice()) |window| {
+        for (data.window.activeWindows.constSlice()) |*window| {
             const firstDrawIndex = ui.uiDraws.len;
-
-            if (!ui.contexts.isKeyUsed(window.id.val())) continue;
-            ig.igui_set_current_context(@ptrCast(ui.contexts.getByKey(window.id.val())));
+            selectWindow(ui, window);
 
             const drawData = zgui.getDrawData();
             if (drawData.total_vtx_count == 0) continue;
@@ -296,12 +266,12 @@ pub const UiSys = struct {
     pub fn deinit(ui: *UiData) void {
         if (!ui.initialized) return;
 
-        for (ui.contexts.getItems()) |ctx| {
-            ig.igui_set_current_context(@ptrCast(ctx));
+        for (ui.uiWindows.getItems()) |uiWindow| {
+            ig.igui_set_current_context(@ptrCast(uiWindow.context));
             ImGui_ImplSDL3_Shutdown();
-            ig.igui_destroy_context(@ptrCast(ctx));
+            ig.igui_destroy_context(@ptrCast(uiWindow.context));
         }
-        ui.contexts.clear();
+        ui.uiWindows.clear();
         ig.igui_set_current_context(@ptrCast(ui.baseContext));
         zgui.deinit();
         ui.initialized = false;

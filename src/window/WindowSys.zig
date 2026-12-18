@@ -11,7 +11,7 @@ const KeyEvent = @import("../input/InputSys.zig").KeyEvent;
 const InputSys = @import("../input/InputSys.zig").InputSys;
 const WindowData = @import("WindowData.zig").WindowData;
 const Window = @import("../window/Window.zig").Window;
-const UiData = @import("../ui/UiData.zig").UiData;
+const UiData = @import("../ui/Ui.zig").UiData;
 const sdl = @import("../.modules/sdl.zig").c;
 const vk = @import("../.modules/vk.zig").c;
 const std = @import("std");
@@ -61,7 +61,7 @@ pub const WindowSys = struct {
     pub fn update(self: *WindowData, inputData: *const InputData, windowQueue: *WindowQueue, rendererQueue: *RendererQueue) !void {
         for (windowQueue.get()) |windowEvent| {
             switch (windowEvent) {
-                .addWindow => |inf| try addWindow(self, inf.title.getCString(), inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds.constSlice()),
+                .addWindow => |inf| try addWindow(self, inf.title.getCString(), inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds.constSlice(), inf.uiTags),
             }
         }
         windowQueue.clear();
@@ -84,7 +84,7 @@ pub const WindowSys = struct {
         }
     }
 
-    fn addWindow(self: *WindowData, title: [:0]const u8, w: c_int, h: c_int, x: c_int, y: c_int, resize: bool, viewIds: []const ViewportId) !void {
+    fn addWindow(self: *WindowData, title: [:0]const u8, w: c_int, h: c_int, x: c_int, y: c_int, resize: bool, viewIds: []const ViewportId, uiTags: Window.UiTags) !void {
         const props = self.windowProps;
         const flags = sdl.SDL_WINDOW_VULKAN | sdl.SDL_WINDOW_RESIZABLE | sdl.SDL_WINDOW_HIDDEN | sdl.SDL_WINDOW_TRANSPARENT; // | sdl.SDL_WINDOW_BORDERLESS
         _ = sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, @intCast(flags));
@@ -94,7 +94,7 @@ pub const WindowSys = struct {
         _ = sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, @intCast(h));
         _ = sdl.SDL_SetStringProperty(props, sdl.SDL_PROP_WINDOW_CREATE_TITLE_STRING, title.ptr);
 
-        const window = try Window.init(props, vk.VkExtent2D{ .width = @intCast(w), .height = @intCast(h) }, resize, viewIds, title[0..title.len]);
+        const window = try Window.init(props, vk.VkExtent2D{ .width = @intCast(w), .height = @intCast(h) }, resize, viewIds, title[0..title.len], uiTags);
         window.minimize();
 
         // window.setRelativeMouseMode(false);
@@ -168,9 +168,9 @@ pub const WindowSys = struct {
             } else return;
         }
 
-        if (!uiData.contexts.isKeyValid(targetId) or !uiData.contexts.isKeyUsed(targetId)) return;
+        if (!uiData.uiWindows.isKeyValid(targetId) or !uiData.uiWindows.isKeyUsed(targetId)) return;
 
-        const ctx = uiData.contexts.getByKey(targetId);
+        const ctx = uiData.uiWindows.getByKey(targetId).context;
         ig.igui_set_current_context(@ptrCast(ctx));
         _ = ImGui_ImplSDL3_ProcessEvent(event);
     }

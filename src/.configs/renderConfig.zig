@@ -42,6 +42,25 @@ pub const RESOURCE_DEBUG = true;
 pub const DESCRIPTOR_DEBUG = true;
 pub const COMPOSITE_DEBUG = false;
 
+// NEW RENDER GRAPH EDITOR SIZES!
+pub const PASS_LINK_MAX = 32;
+pub const VIEWPORT_LINK_MAX = 32;
+pub const WINDOW_LINK_MAX = 32;
+
+// FINAL
+
+pub const MAX_INPUTS_PER_SHADER_LAYOUT = 16;
+pub const MAX_SHADER_LAYOUT_PER_SHADER = 4;
+pub const SHADER_LAYOUT_MAX = 100;
+pub const SHADER_MAX = 100;
+pub const MAX_PASSES = 64;
+pub const MAX_COLOR_ATTS = 12;
+pub const MAX_VERTEX_BUFS = 4;
+pub const MAX_VERTEX_ATTRIBS = 12;
+
+// FINAL
+
+
 // Frame Graph and Pass System
 pub const PASS_MAX = 32;
 pub const MAX_SHADER_SLOTS = 16;

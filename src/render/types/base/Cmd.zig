@@ -195,7 +195,7 @@ pub const Cmd = struct {
         }
     }
 
-    pub fn printTimeResults(self: *Cmd, gpi: vk.VkDevice, timestampPeriod: f32) !void {
+    pub fn printLastTimeResults(self: *Cmd, gpi: vk.VkDevice, timestampPeriod: f32) !void {
         if (self.timeQueryPool) |qPool| {
             const count = self.timeQueryCounter;
             if (count == 0 or count > rc.GPU_TIME_QUERYS * 2 or self.timeQueries.getLen() == 0) {
@@ -368,7 +368,7 @@ pub const Cmd = struct {
         }
     }
 
-    pub fn printStatsResults(self: *Cmd, gpi: vk.VkDevice) !void {
+    pub fn printLastStatsResults(self: *Cmd, gpi: vk.VkDevice) !void {
         const pool = self.statQueryPool orelse return;
         const count: u32 = @intCast(self.statQueries.len);
         if (count == 0) return;

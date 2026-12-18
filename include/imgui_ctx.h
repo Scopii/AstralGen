@@ -12,6 +12,7 @@ extern "C"
     void igui_set_current_context(ImGuiContext *ctx);
     ImGuiContext *igui_get_current_context(void);
     ImFontAtlas *igui_get_font_atlas(void);
+    float igui_get_mouse_wheel(void);
 
 #ifdef __cplusplus
 }

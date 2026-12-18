@@ -11,8 +11,6 @@ pub const CmdMan = struct {
     cmdPools: []vk.VkCommandPool,
     cmds: []Cmd,
 
-    timestampPeriod: f32,
-
     pub fn init(alloc: Allocator, context: *const Context, maxInFlight: u8) !CmdMan {
         const gpi = context.gpi;
 
@@ -23,15 +21,11 @@ pub const CmdMan = struct {
             cmds[i] = try Cmd.init(cmdPools[i], vk.VK_COMMAND_BUFFER_LEVEL_PRIMARY, gpi);
         }
 
-        var props: vk.VkPhysicalDeviceProperties = undefined;
-        vk.vkGetPhysicalDeviceProperties(context.gpu, &props);
-
         return .{
             .alloc = alloc,
             .gpi = gpi,
             .cmdPools = cmdPools,
             .cmds = cmds,
-            .timestampPeriod = props.limits.timestampPeriod,
         };
     }
 
@@ -44,8 +38,6 @@ pub const CmdMan = struct {
 
     pub fn getCmd(self: *CmdMan, flightId: u8) !*Cmd {
         const cmd = &self.cmds[flightId];
-        try cmd.printTimeResults(self.gpi, self.timestampPeriod);
-        try cmd.printStatsResults(self.gpi);
         try vhF.check(vk.vkResetCommandPool(self.gpi, self.cmdPools[flightId], 0), "Could not reset Cmd Pool");
         return cmd;
     }

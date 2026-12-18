@@ -37,9 +37,9 @@ const BufId = @import("../.configs/idConfig.zig").BufId;
 const TexId = @import("../.configs/idConfig.zig").TexId;
 const sc = @import("../.configs/shaderConfig.zig");
 const rc = @import("../.configs/renderConfig.zig");
-const UiData = @import("../ui/UiData.zig").UiData;
 const vhT = @import("../render/help/Types.zig");
 const vhE = @import("../render/help/Enums.zig");
+const UiData = @import("../ui/Ui.zig").UiData;
 const vk = @import("../.modules/vk.zig").c;
 const std = @import("std");
 
@@ -61,6 +61,10 @@ pub const RenderCompilerSys = struct {
         self.renderNodes.clear();
         self.pushData.clear();
         self.usedQueries = 0;
+
+        const id = try startTimer(self, "Cmd-Setup", .Other);
+        try recordCmdSetup(self);
+        try endTimer(self, id);
 
         for (renderGraph.sorter.sortedRenderIR.constSlice()) |IR| {
             switch (IR) {
@@ -494,6 +498,10 @@ pub const RenderCompilerSys = struct {
 
     // Graph Commands
 
+    fn recordCmdSetup(self: *RenderCompilerData) !void {
+        try self.renderNodes.append(.recordCmdSetup);
+    }
+
     fn clearBuffer(self: *RenderCompilerData, bufPassId: BufPassId, assigner: *const RenderAssignerData) !void {
         const bufId = assigner.bufAssigns.getByKey(bufPassId);
         try bufBarrier(self, bufId, .Clear, .TransferWrite);
@@ -506,7 +514,6 @@ pub const RenderCompilerSys = struct {
         try self.tempNodes.append(.{ .clearTexture = texId });
     }
 
-    // Barrier Commands
     fn recordTransfers(self: *RenderCompilerData) !void {
         try self.renderNodes.append(.recordTransfers);
     }

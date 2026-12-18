@@ -38,7 +38,17 @@ const RendererOutQueue = @import("render/RendererOutQueue.zig").RendererOutQueue
 const RendererQueue = @import("render/RendererQueue.zig").RendererQueue;
 const Renderer = @import("render/Renderer.zig").Renderer;
 
-const UiSys = @import("ui/UiSys.zig").UiSys;
+const UiSys = @import("ui/Ui.zig").UiSys;
+
+const ProfilerUi = @import("profiler/ProfilerUi.zig").ProfilerUi;
+
+const PassInspectorUi = @import("passInspector/PassInspector.zig").PassInspectorUi;
+
+const ShaderPassEditorUi = @import("shaderPassEditor/ShaderPassEditorUi.zig").ShaderPassEditorUi;
+
+const RenderGraphEditorUi = @import("renderGraphEditor/RenderGraphEditorUi.zig").RenderGraphEditorUi;
+
+const DemoUi = @import("demoUi/DemoUi.zig").DemoUi;
 
 pub const FrameData = struct {
     runTime: f32,
@@ -129,6 +139,7 @@ pub const App = struct {
         ViewportSys.addViewport(&self.data.viewport, .id(10), viewport1);
 
         var addWindow1 = WindowQueue.AddWindowEvent{ .title = try .string("Depth Window"), .w = 16 * 55, .h = 9 * 55, .x = (1920 / 2) / 1 - 10, .y = 40, .resize = true };
+        addWindow1.uiTags.BaseUi = true;
         try addWindow1.viewIds.appendSlice(&.{.id(10)});
         self.windowQueue.append(.{ .addWindow = addWindow1 });
 
@@ -137,6 +148,7 @@ pub const App = struct {
         ViewportSys.addViewport(&self.data.viewport, .id(1), viewport2);
 
         var addWindow2 = WindowQueue.AddWindowEvent{ .title = try .string("Main Window"), .w = 16 * 55, .h = 9 * 55, .x = 60, .y = 1080 / 2 - 260, .resize = true };
+        addWindow2.uiTags.PassInfo = true;
         try addWindow2.viewIds.appendSlice(&.{.id(1)});
         self.windowQueue.append(.{ .addWindow = addWindow2 });
 
@@ -160,6 +172,8 @@ pub const App = struct {
         ViewportSys.addViewport(&self.data.viewport, .id(5), viewport6);
 
         var addWindow3 = WindowQueue.AddWindowEvent{ .title = try .string("Debug Window"), .w = 16 * 55, .h = 9 * 55, .x = 1920 / 2 - 10, .y = 1080 / 2 + 40, .resize = true };
+        addWindow3.uiTags.PassInfo = true;
+        addWindow3.uiTags.BaseUi = true;
         try addWindow3.viewIds.appendSlice(&.{ .id(3), .id(2), .id(4), .id(5) });
         self.windowQueue.append(.{ .addWindow = addWindow3 });
     }
@@ -254,7 +268,15 @@ pub const App = struct {
 
                 try RenderPrepSys.extractEntities(&self.data.entityData, &self.assignerQueue, self.memoryMan);
 
-                try UiSys.update(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
+                try UiSys.beginFrames(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
+
+                ShaderPassEditorUi.draw(&self.data.ui, &self.data.window);
+                RenderGraphEditorUi.draw(&self.data.ui, &self.data.window);
+                ProfilerUi.draw(&self.data.profiler, &self.data.ui, &self.data.window, &self.renderer);
+                PassInspectorUi.draw(&self.data.passInspector, &self.data.ui, &self.data.window, &self.data.viewport);
+                DemoUi.draw(&self.data.ui, &self.data.window);
+
+                try UiSys.endFrames(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
 
                 if (rc.CPU_PROFILING) std.debug.print("Cpu pre-Renderer Delta {d:.3} ms, ({d:.1} Real FPS)\n", .{ dt * 0.000001, 1.0 / (dt * 0.000000001) });
 

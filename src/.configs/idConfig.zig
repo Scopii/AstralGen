@@ -17,6 +17,11 @@ pub const PassId = Id(u16, .PassId, rc.PASS_MAX);
 pub const BufPassId = Id(u16, .BufPassId, rc.BUF_MAX);
 pub const TexPassId = Id(u16, .TexPassId, rc.TEX_MAX);
 
+//
+pub const ShaderLayoutId = Id(u16, .ShaderLayoutId, rc.SHADER_LAYOUT_MAX);
+pub const ShaderInputId = Id(u16, .ShaderInputId, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT);
+pub const PassDefId = Id(u16, .PassDefId, rc.PASS_MAX);
+
 // pub const TexPassId = IdAdvanced(u16, .TexPassId, &.{
 //     .{ .RayMarchInputTex, null },
 //     .{ .GridTex, null },
