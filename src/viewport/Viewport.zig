@@ -74,7 +74,7 @@ pub const ViewportSys = struct {
 
     pub fn removeViewport(self: *ViewportData, viewId: ViewportId) !void {
         self.viewports.remove(viewId);
-        self.dirtyViewports.remove(viewId, {});
+        if (self.dirtyViewports.isKeyUsed(viewId)) self.dirtyViewports.remove(viewId, {});
         self.viewportPool.freeKey(viewId.val());
 
         self.updateCounter += 1;

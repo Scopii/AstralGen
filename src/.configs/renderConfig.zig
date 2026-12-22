@@ -141,7 +141,7 @@ pub const IMGUI_VB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Vertex,
 pub const IMGUI_IB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Index, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };
 
 pub const VIEWPORT_SB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Storage, .len = MAX_VIEWPORTS, .elementSize = @sizeOf(ViewportGpuData), .update = .Rarely, .resize = .Fit };
-
+pub const FRAME_SB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Storage, .len = 1, .elementSize = @sizeOf(vhT.GpuFrameData), .update = .PerFrame, .resize = .Fit };
 
 // Textures Presets
 pub const TRANSIENT_COLOR_TEX = TexDesc.makeTransient(.Gpu, .Color16, 16, 9, 1);

@@ -159,11 +159,11 @@ pub const App = struct {
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("QuantPlaneDebug") });
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("FrustumView") });
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("EditorGridPlaneDebug") });
-        const viewId5 = try ViewportSys.addViewport(&self.data.viewport,viewport5);
+        const viewId5 = try ViewportSys.addViewport(&self.data.viewport, viewport5);
 
         var viewport6 = Viewport{ .name = try .string("Bot Right"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.5, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport6.outputTuples.append(.{ .texName = try .string("PlaneTex"), .passName = try .string("QuantPlaneMain") });
-        const viewId6 = try ViewportSys.addViewport(&self.data.viewport,  viewport6);
+        const viewId6 = try ViewportSys.addViewport(&self.data.viewport, viewport6);
 
         var addWindow3 = WindowQueue.AddWindowEvent{ .title = try .string("Debug Window"), .w = 16 * 55, .h = 9 * 55, .x = 1920 / 2 - 10, .y = 1080 / 2 + 40, .resize = true };
         addWindow3.uiTags.PassInfo = true;
@@ -186,6 +186,7 @@ pub const App = struct {
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("DebugCamUB") });
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("EntitySB") });
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("ViewportSB") });
+        try self.assignerQueue.append(.{ .createManualBuffer = try .string("FrameSB") });
 
         // PROCEDURAL TEXTURE GENERATION
         const arena = self.memoryMan.getGlobalArena();
@@ -201,11 +202,7 @@ pub const App = struct {
             }
         }
         try self.assignerQueue.append(.{
-            .updateTexture = .{
-                .texName = try .string("TestTileTex"),
-                .data = std.mem.sliceAsBytes(pixels),
-                .newExtent = .{ .width = 256, .height = 256, .depth = 1 },
-            },
+            .updateTexture = .{ .texName = try .string("TestTileTex"), .data = std.mem.sliceAsBytes(pixels), .newExtent = .{ .width = 256, .height = 256, .depth = 1 } },
         });
         // TEXTURE GEN END
 
@@ -258,6 +255,7 @@ pub const App = struct {
                 const dt = TimeSys.getDeltaTime(&self.data.time, .nano, f64);
                 frameData.runTime = TimeSys.getRuntime(&self.data.time, .seconds, f32);
                 frameData.deltaTime = @floatCast(dt);
+                // try self.assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("FrameSB"), .data = std.mem.asBytes(&frameData) } });
 
                 try CameraSys.update(&self.data.cameraData, dt, &self.data.viewport, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
 

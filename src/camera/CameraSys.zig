@@ -49,7 +49,7 @@ pub const CameraSys = struct {
 
     pub fn destroyCamera(self: *CameraData, camId: CameraId) void {
         self.cameras.remove(camId);
-        self.dirtyCameras.remove(camId);
+        if (self.dirtyCameras.isKeyUsed(camId)) self.dirtyCameras.remove(camId);
         self.cameraPool.freeKey(camId.val());
     }
 

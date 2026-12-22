@@ -59,7 +59,7 @@ pub const EntitySys = struct {
 
     pub fn destroyEntity(self: *EntityData, id: EntityId) void {
         self.entities.remove(id);
-        self.dirtyEntities.remove(id);
+        if (self.dirtyEntities.isKeyUsed(id)) self.dirtyEntities.remove(id);
         self.entityKeyPool.freeKey(id.val());
     }
 
