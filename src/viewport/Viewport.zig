@@ -1,3 +1,6 @@
+const RenderAssignerQueue = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerQueue;
+const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
+const ViewportGpuData = @import("ViewportTypes.zig").ViewportGpuData;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const WindowData = @import("../window/WindowData.zig").WindowData;
 const ViewportId = @import("../.configs/idConfig.zig").ViewportId;
@@ -17,7 +20,7 @@ pub const ViewportData = struct {
 };
 
 pub const ViewportSys = struct {
-    pub fn update(self: *ViewportData, windowData: *const WindowData) void {
+    pub fn update(self: *ViewportData, windowData: *const WindowData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         self.selectedViewportId = null;
 
         if (windowData.mainWindow) |mainWindow| {
@@ -34,6 +37,27 @@ pub const ViewportSys = struct {
                     self.activeViewportIds.insert(viewId, viewId);
                 }
             }
+        }
+
+        if (self.dirtyViewports.getLen() > 0) {
+            const arena = memoryMan.getGlobalArena();
+            const updatePtr = try arena.alloc(ViewportGpuData, rc.MAX_VIEWPORTS);
+
+            for (self.viewports.getConstItems(), 0..) |viewport, i| {
+                const viewportGpuData = ViewportGpuData{
+                    .areaX = viewport.areaX,
+                    .areaY = viewport.areaY,
+                    .areaHeight = viewport.areaHeight,
+                    .areaWidth = viewport.areaWidth,
+                    .opacity = viewport.opacity,
+                };
+                updatePtr[i] = viewportGpuData;
+            }
+
+            // Send the packed array to the Renderer Queue
+            try assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("ViewportSB"), .data = std.mem.sliceAsBytes(updatePtr) } });
+
+            self.dirtyViewports.clear();
         }
     }
 

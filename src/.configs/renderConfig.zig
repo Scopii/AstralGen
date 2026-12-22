@@ -1,5 +1,6 @@
 const ClearColor = @import("../render/types/pass/AttachmentUse.zig").ClearColor;
 const EntityGpuData = @import("../entity/Entity.zig").EntityGpuData;
+const ViewportGpuData = @import("../viewport/ViewportTypes.zig").ViewportGpuData;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
 const CamGpuData = @import("../camera/CameraSys.zig").CamGpuData;
@@ -138,6 +139,9 @@ pub const CAMERA_UB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Unifor
 
 pub const IMGUI_VB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Vertex, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };
 pub const IMGUI_IB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Index, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };
+
+pub const VIEWPORT_SB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Storage, .len = MAX_VIEWPORTS, .elementSize = @sizeOf(ViewportGpuData), .update = .Rarely, .resize = .Fit };
+
 
 // Textures Presets
 pub const TRANSIENT_COLOR_TEX = TexDesc.makeTransient(.Gpu, .Color16, 16, 9, 1);

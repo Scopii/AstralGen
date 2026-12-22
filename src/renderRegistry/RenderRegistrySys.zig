@@ -411,6 +411,8 @@ pub const RenderRegistrySys = struct {
         try RenderRegistrySys.addBufferDefinition(self, "ImguiVB", rc.IMGUI_VB);
         try RenderRegistrySys.addBufferDefinition(self, "ImguiIB", rc.IMGUI_IB);
 
+        try RenderRegistrySys.addBufferDefinition(self, "ViewportSB", rc.VIEWPORT_SB);
+
         // Textures
         try RenderRegistrySys.addTextureDefinition(self, "RayMarchTex", rc.TRANSIENT_COLOR_TEX);
 

@@ -13,6 +13,7 @@ pub const UpdateType = enum {
             .Rarely => 1,
             .Often => rc.MAX_IN_FLIGHT,
             .PerFrame => rc.MAX_IN_FLIGHT,
+            // .InPlace => 1, // TO BE IMPLEMENTED
         };
     }
 };

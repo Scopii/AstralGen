@@ -185,6 +185,7 @@ pub const App = struct {
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("MainCamUB") });
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("DebugCamUB") });
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("EntitySB") });
+        try self.assignerQueue.append(.{ .createManualBuffer = try .string("ViewportSB") });
 
         // PROCEDURAL TEXTURE GENERATION
         const arena = self.memoryMan.getGlobalArena();
@@ -246,7 +247,7 @@ pub const App = struct {
 
                 try WindowSys.updateActiveWindows(&self.data.window);
 
-                ViewportSys.update(&self.data.viewport, &self.data.window);
+                try ViewportSys.update(&self.data.viewport, &self.data.window, &self.assignerQueue, self.memoryMan);
 
                 // Close Or Idle
                 if (self.data.input.closeApp or self.data.window.appExit) return;
