@@ -1,6 +1,6 @@
 const RenderAssignerQueue = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerQueue;
-const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
 const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
+const ViewportData = @import("../viewport/Viewport.zig").ViewportData;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const WindowData = @import("../window/WindowData.zig").WindowData;

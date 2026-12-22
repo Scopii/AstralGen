@@ -1,5 +1,5 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
+const ViewportData = @import("../viewport/Viewport.zig").ViewportData;
 const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const TexPassId = @import("../.configs/idConfig.zig").TexPassId;

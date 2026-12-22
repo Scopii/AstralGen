@@ -22,8 +22,8 @@ const CameraSys = @import("camera/CameraSys.zig").CameraSys;
 
 const EntitySys = @import("entity/Entity.zig").EntitySys;
 
-const ViewportSys = @import("viewport/ViewportSys.zig").ViewportSys;
-const Viewport = @import("viewport/Viewport.zig").Viewport;
+const ViewportSys = @import("viewport/Viewport.zig").ViewportSys;
+const Viewport = @import("viewport/ViewportTypes.zig").Viewport;
 
 const RenderRegistrySys = @import("renderRegistry/RenderRegistrySys.zig").RenderRegistrySys;
 
@@ -130,50 +130,50 @@ pub const App = struct {
 
         var viewport1 = Viewport{ .name = try .string("DepthView"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0, .areaY = 0, .areaWidth = 1, .areaHeight = 1 };
         try viewport1.outputTuples.append(.{ .texName = try .string("DepthViewTex"), .passName = try .string("DepthView") });
-        ViewportSys.addViewport(&self.data.viewport, .id(10), viewport1);
+        const viewId1 = try ViewportSys.addViewport(&self.data.viewport, viewport1);
 
         var addWindow1 = WindowQueue.AddWindowEvent{ .title = try .string("Depth Window"), .w = 16 * 55, .h = 9 * 55, .x = (1920 / 2) / 1 - 10, .y = 40, .resize = true };
         addWindow1.uiTags.BaseUi = true;
-        try addWindow1.viewIds.appendSlice(&.{.id(10)});
+        try addWindow1.viewIds.appendSlice(&.{viewId1});
         self.windowQueue.append(.{ .addWindow = addWindow1 });
 
         var viewport2 = Viewport{ .name = try .string("MainWindow"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 1.0, .areaHeight = 1.0 };
         try viewport2.outputTuples.append(.{ .texName = try .string("RayMarchTex"), .passName = try .string("CompRayMarch") });
-        ViewportSys.addViewport(&self.data.viewport, .id(1), viewport2);
+        const viewId2 = try ViewportSys.addViewport(&self.data.viewport, viewport2);
 
         var addWindow2 = WindowQueue.AddWindowEvent{ .title = try .string("Main Window"), .w = 16 * 55, .h = 9 * 55, .x = 60, .y = 1080 / 2 - 260, .resize = true };
         addWindow2.uiTags.PassInfo = true;
-        try addWindow2.viewIds.appendSlice(&.{.id(1)});
+        try addWindow2.viewIds.appendSlice(&.{viewId2});
         self.windowQueue.append(.{ .addWindow = addWindow2 });
 
         var viewport3 = Viewport{ .name = try .string("Top Right"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.5, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport3.outputTuples.append(.{ .texName = try .string("GridTex"), .passName = try .string("QuantGridMain") });
-        ViewportSys.addViewport(&self.data.viewport, .id(2), viewport3);
+        const viewId3 = try ViewportSys.addViewport(&self.data.viewport, viewport3);
 
         var viewport4 = Viewport{ .name = try .string("Top Left"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport4.outputTuples.append(.{ .texName = try .string("DebugGridTex"), .passName = try .string("QuantGridDebug") });
         try viewport4.outputTuples.append(.{ .texName = try .string("DebugGridTex"), .passName = try .string("EditorGridGridDebug") });
-        ViewportSys.addViewport(&self.data.viewport, .id(3), viewport4);
+        const viewId4 = try ViewportSys.addViewport(&self.data.viewport, viewport4);
 
         var viewport5 = Viewport{ .name = try .string("Bot Left"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0.0, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("QuantPlaneDebug") });
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("FrustumView") });
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("EditorGridPlaneDebug") });
-        ViewportSys.addViewport(&self.data.viewport, .id(4), viewport5);
+        const viewId5 = try ViewportSys.addViewport(&self.data.viewport,viewport5);
 
         var viewport6 = Viewport{ .name = try .string("Bot Right"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.5, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport6.outputTuples.append(.{ .texName = try .string("PlaneTex"), .passName = try .string("QuantPlaneMain") });
-        ViewportSys.addViewport(&self.data.viewport, .id(5), viewport6);
+        const viewId6 = try ViewportSys.addViewport(&self.data.viewport,  viewport6);
 
         var addWindow3 = WindowQueue.AddWindowEvent{ .title = try .string("Debug Window"), .w = 16 * 55, .h = 9 * 55, .x = 1920 / 2 - 10, .y = 1080 / 2 + 40, .resize = true };
         addWindow3.uiTags.PassInfo = true;
         addWindow3.uiTags.BaseUi = true;
-        try addWindow3.viewIds.appendSlice(&.{ .id(3), .id(2), .id(4), .id(5) });
+        try addWindow3.viewIds.appendSlice(&.{ viewId4, viewId3, viewId5, viewId6 });
         self.windowQueue.append(.{ .addWindow = addWindow3 });
     }
 
     pub fn setupResources(self: *App) !void {
-        try RenderGraphSys.activateManualPass(&self.data.renderGraph, &self.data.renderRegistry, "QuantComp");
+        try RenderGraphSys.activateManualPass(&self.data.renderGraph, &self.data.renderRegistry, "QuantComp"); // Why is this on?
 
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("ImguiIB") });
         try self.assignerQueue.append(.{ .createManualBuffer = try .string("ImguiVB") });

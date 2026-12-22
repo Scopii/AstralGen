@@ -1,6 +1,6 @@
 const RenderRegistryData = @import("../renderRegistry/RenderRegistryData.zig").RenderRegistryData;
-const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
 const RenderGraphData = @import("RenderGraphData.zig").RenderGraphData;
+const ViewportData = @import("../viewport/Viewport.zig").ViewportData;
 const WindowData = @import("../window/WindowData.zig").WindowData;
 const InputData = @import("../input/InputData.zig").InputData;
 const rc = @import("../.configs/renderConfig.zig");

@@ -1,4 +1,4 @@
-const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
+const ViewportData = @import("../viewport/Viewport.zig").ViewportData;
 const WindowData = @import("../window/WindowData.zig").WindowData;
 const Window = @import("../window/Window.zig").Window;
 const UiData = @import("../ui/Ui.zig").UiData;

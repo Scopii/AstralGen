@@ -1,35 +1,58 @@
-const FixedList = @import("../.structures/FixedList.zig").FixedList;
-const CameraId = @import("../.configs/idConfig.zig").CameraId;
-const String = @import("../globalHelper.zig").String;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
+const WindowData = @import("../window/WindowData.zig").WindowData;
+const ViewportId = @import("../.configs/idConfig.zig").ViewportId;
+const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
+const EngineData = @import("../EngineData.zig").EngineData;
+const Viewport = @import("ViewportTypes.zig").Viewport;
 const rc = @import("../.configs/renderConfig.zig");
+const std = @import("std");
 
-pub const Viewport = struct {
-    name: String(30, "NO_VIEWPORT_NAME"),
-    areaX: f32 = 0.0,
-    areaY: f32 = 0.0,
-    areaWidth: f32 = 1.0,
-    areaHeight: f32 = 1.0,
-    renderCamId: ?CameraId,
-    viewCamId: ?CameraId,
-    opacity: f32 = 1.0,
+pub const ViewportData = struct {
+    updateCounter: u64 = 0,
+    viewportPool: KeyPool(u8, rc.MAX_VIEWPORTS) = .{},
+    viewports: LinkedMap(Viewport, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
+    dirtyViewports: LinkedMap(void, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
+    activeViewportIds: LinkedMap(ViewportId, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
+    selectedViewportId: ?ViewportId = null,
+};
 
-    outputTuples: FixedList(struct { texName: String(30, "NO_COMPOSITE_TEX_NAME"), passName: String(30, "NO_COMPOSITE_PASS_NAME") }, rc.MAX_COMPOSITES_PER_VIEWPORT) = .{},
+pub const ViewportSys = struct {
+    pub fn update(self: *ViewportData, windowData: *const WindowData) void {
+        self.selectedViewportId = null;
 
-    pub const PixelRect = struct {
-        x: i32,
-        y: i32,
-        width: u32,
-        height: u32,
-    };
+        if (windowData.mainWindow) |mainWindow| {
+            if (mainWindow.viewIds.constSlice().len > 0) {
+                self.selectedViewportId = mainWindow.viewIds.constSlice()[0]; // ONLY TAKES FIRST!
+            }
+        }
 
-    pub fn calcPixelRect(self: *const Viewport, extentWidth: u32, extentHeight: u32) PixelRect {
-        const w: f32 = @floatFromInt(extentWidth);
-        const h: f32 = @floatFromInt(extentHeight);
-        return .{
-            .x = @trunc(w * self.areaX),
-            .y = @trunc(h * self.areaY),
-            .width = @trunc(w * self.areaWidth),
-            .height = @trunc(h * self.areaHeight),
-        };
+        self.activeViewportIds.clear();
+
+        for (windowData.activeWindows.constSlice()) |window| {
+            for (window.viewIds.constSlice()) |viewId| {
+                if (self.activeViewportIds.isKeyUsed(viewId) == false) {
+                    self.activeViewportIds.insert(viewId, viewId);
+                }
+            }
+        }
+    }
+
+    pub fn addViewport(self: *ViewportData, viewport: Viewport) !ViewportId {
+        const key = self.viewportPool.tryReserveKey() orelse return error.NoFreeViewportId;
+        const viewId: ViewportId = .id(key);
+
+        self.viewports.upsert(viewId, viewport);
+        self.dirtyViewports.upsert(viewId, {});
+        self.updateCounter += 1;
+
+        return viewId;
+    }
+
+    pub fn removeViewport(self: *ViewportData, viewId: ViewportId) !void {
+        self.viewports.remove(viewId);
+        self.dirtyViewports.remove(viewId, {});
+        self.viewportPool.freeKey(viewId.val());
+
+        self.updateCounter += 1;
     }
 };
