@@ -4,6 +4,7 @@ const rc = @import("../.configs/renderConfig.zig");
 const vk = @import("../.modules/vk.zig").c;
 const vhE = @import("../render/help/Enums.zig");
 const std = @import("std");
+
 pub const ShaderDef = struct {
     typ: vhE.ShaderStage,
     shaderFilePath: []const u8,
