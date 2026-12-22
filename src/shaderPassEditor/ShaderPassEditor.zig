@@ -34,30 +34,6 @@ pub const NameStr = String(NAME_CAP, "EMPTY_NAME");
 pub const ClearDepthStencil = struct { depth: ?f32 = null, stencil: ?u32 = null };
 pub const ClearColor = struct { R: f32, G: f32, B: f32, A: f32 };
 
-pub const ShaderInput = struct {
-    name: NameStr = .{},
-    inputTyp: enum { uniformBuf, storageBuf, tex },
-};
-
-pub const ShaderLayout = struct {
-    name: NameStr = .{},
-    shaderInputs: FixedList(ShaderInputId, rc.MAX_INPUTS_PER_SHADER_LAYOUT) = .{},
-};
-
-pub const ShaderAccess = union(enum) {
-    tex: struct { inputId: ShaderInputId, shaderTexAccess: ShaderTexAccess },
-    buf: struct { inputId: ShaderInputId, shaderBufAccess: ShaderBufAccess },
-};
-
-pub const ShaderDefinition = struct {
-    name: NameStr = .{},
-    stage: ShaderStage,
-    shaderFilePath: String(100, "") = .{}, // RELATIVE TO SHADER CONFIG ROOT FOLDER
-
-    shaderLayouts: FixedList(ShaderLayoutId, rc.MAX_SHADER_LAYOUT_PER_SHADER) = .{},
-    inputAccesses: FixedList(ShaderAccess, rc.MAX_INPUTS_PER_SHADER_LAYOUT * rc.MAX_SHADER_LAYOUT_PER_SHADER) = .{},
-};
-
 pub const TaskMeshPass = struct {
     name: NameStr = .{},
 
@@ -71,9 +47,9 @@ pub const TaskMeshPass = struct {
 
     graphicsPackage: GraphicsPackage = .{},
 };
+
 pub const MeshPass = struct {
     name: NameStr = .{},
-
     meshShaderId: ?ShaderId = null,
     fragShaderId: ?ShaderId = null,
 
@@ -83,6 +59,7 @@ pub const MeshPass = struct {
 
     graphicsPackage: GraphicsPackage = .{},
 };
+
 pub const ComputePass = struct {
     name: NameStr = .{},
 
@@ -109,6 +86,7 @@ pub const VertexPass = struct {
 
     vertexPackage: VertexPackage = .{},
 };
+
 pub const VertexIndexedPass = struct {
     name: NameStr = .{},
 
@@ -133,6 +111,7 @@ pub const ComputeIndirectPass = struct {
     compShaderId: ?ShaderId = null,
     indirectBufOffset: u64 = 0,
 };
+
 pub const MeshIndirectPass = struct {
     name: NameStr = .{},
 
@@ -143,6 +122,7 @@ pub const MeshIndirectPass = struct {
 
     graphicsPackage: GraphicsPackage = .{},
 };
+
 pub const TaskMeshIndirectPass = struct {
     name: NameStr = .{},
 
@@ -166,27 +146,6 @@ pub const PassDefinition = union(enum) {
     taskMeshIndirect: TaskMeshIndirectPass,
 };
 
-pub const ColorAttDef = struct {
-    name: NameStr = .{},
-    access: ColorAttAccess = .ReadWrite,
-    clear: ?ClearColor = null,
-};
-
-pub const DepthStencilAttDef = struct {
-    name: NameStr = .{},
-    access: DepthStencilAttAccess = .ReadWrite,
-    clear: ?ClearDepthStencil = null, // must be null when access == .ReadOnly
-};
-
-pub const VertexBufDef = struct {
-    name: NameStr = .{},
-
-    binding: u32,
-    stride: u32,
-    access: PipeAccess = .VertexAttributeRead,
-    stage: PipeStage = .VertexAttributeInput,
-    inputRate: VertexInputRate = .Vertex,
-};
 pub const IndexBufDef = struct {
     name: NameStr = .{},
 
@@ -194,38 +153,98 @@ pub const IndexBufDef = struct {
     stage: PipeStage = .IndexInput,
     indexType: IndexType = .U32,
 };
-pub const VertexAttrib = struct {
-    location: u32,
-    binding: u32, // which VertexBufferUse this reads from
-    format: VertexFormat,
-    offset: u32,
-};
 
 pub const GraphicsPackage = struct {
     colorAtts: FixedList(ColorAttDef, rc.MAX_COLOR_ATTS) = .{},
     depthStencilAtt: ?DepthStencilAttDef = null,
     renderState: RenderState = .{},
+
+    pub const ColorAttDef = struct {
+        name: NameStr = .{},
+        access: ColorAttAccess = .ReadWrite,
+        clear: ?ClearColor = null,
+    };
+
+    pub const DepthStencilAttDef = struct {
+        name: NameStr = .{},
+        access: DepthStencilAttAccess = .ReadWrite,
+        clear: ?ClearDepthStencil = null, // must be null when access == .ReadOnly
+    };
 };
 
 pub const VertexPackage = struct {
     vertexBufs: FixedList(VertexBufDef, rc.MAX_VERTEX_BUFS) = .{},
     vertexAttribs: FixedList(VertexAttrib, rc.MAX_VERTEX_ATTRIBS) = .{},
+
+    pub const VertexBufDef = struct {
+        name: NameStr = .{},
+        binding: u32,
+        stride: u32,
+        access: PipeAccess = .VertexAttributeRead,
+        stage: PipeStage = .VertexAttributeInput,
+        inputRate: VertexInputRate = .Vertex,
+    };
+
+    pub const VertexAttrib = struct {
+        location: u32,
+        binding: u32, // which VertexBufferUse this reads from
+        format: VertexFormat,
+        offset: u32,
+    };
+};
+
+// pub const ShaderPassEditorData = struct {
+//     updateCounter: u64 = 0,
+
+//     shaderInputPool: KeyPool(u16, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT) = .{},
+//     shaderInputs: LinkedMap(ShaderInput, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT, ShaderInputId, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT) = .{},
+
+//     shaderLayoutPool: KeyPool(u8, rc.SHADER_LAYOUT_MAX) = .{},
+//     shaderLayouts: LinkedMap(ShaderLayout, rc.SHADER_LAYOUT_MAX, ShaderLayoutId, rc.SHADER_LAYOUT_MAX) = .{},
+
+//     shaderPool: KeyPool(u8, rc.SHADER_MAX) = .{},
+//     shaderDefs: LinkedMap(ShaderDefinition, rc.SHADER_MAX, ShaderId, rc.SHADER_MAX) = .{},
+
+//     passPool: KeyPool(u8, rc.MAX_PASSES) = .{},
+//     passDefs: LinkedMap(PassDefinition, rc.MAX_PASSES, PassDefId, rc.MAX_PASSES) = .{},
+// };
+
+pub const SHADER_INPUT_MAX = 100;
+pub const SHADER_MAX = 32;
+pub const PASS_DEF_MAX = 32;
+pub const SHADER_INPUTS_PER_SHADER = 10;
+
+pub const ShaderInput = struct {
+    name: NameStr = .{},
+    slangType: NameStr = .{},
+    inputTyp: enum { uniformBuf, storageBuf, tex },
+};
+
+pub const ShaderDefinition = struct {
+    name: NameStr = .{},
+    stage: ShaderStage,
+    shaderFilePath: String(100, "") = .{}, // RELATIVE TO SHADER CONFIG ROOT FOLDER
+
+    inputAccesses: FixedList(ShaderAccess, SHADER_INPUTS_PER_SHADER) = .{},
+
+    pub const ShaderAccess = union(enum) {
+        tex: struct { inputId: ShaderInputId, shaderTexAccess: ShaderTexAccess },
+        buf: struct { inputId: ShaderInputId, shaderBufAccess: ShaderBufAccess },
+    };
 };
 
 pub const ShaderPassEditorData = struct {
     updateCounter: u64 = 0,
 
-    shaderInputPool: KeyPool(u16, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT) = .{},
-    shaderInputs: LinkedMap(ShaderInput, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT, ShaderInputId, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT) = .{},
+    shaderInputPool: KeyPool(u8, SHADER_INPUT_MAX) = .{},
+    shaderInputs: LinkedMap(ShaderInput, SHADER_INPUT_MAX, ShaderInputId, SHADER_INPUT_MAX) = .{},
 
-    shaderLayoutPool: KeyPool(u8, rc.SHADER_LAYOUT_MAX) = .{},
-    shaderLayouts: LinkedMap(ShaderLayout, rc.SHADER_LAYOUT_MAX, ShaderLayoutId, rc.SHADER_LAYOUT_MAX) = .{},
+    shaderDefPool: KeyPool(u8, SHADER_MAX) = .{},
+    shaderDefs: LinkedMap(ShaderDefinition, SHADER_MAX, ShaderId, SHADER_MAX) = .{},
 
-    shaderPool: KeyPool(u8, rc.SHADER_MAX) = .{},
-    shaderDefs: LinkedMap(ShaderDefinition, rc.SHADER_MAX, ShaderId, rc.SHADER_MAX) = .{},
-
-    passPool: KeyPool(u8, rc.MAX_PASSES) = .{},
-    passDefs: LinkedMap(PassDefinition, rc.MAX_PASSES, PassDefId, rc.MAX_PASSES) = .{},
+    passDefPool: KeyPool(u8, PASS_DEF_MAX) = .{},
+    passDefs: LinkedMap(PassDefinition, PASS_DEF_MAX, PassDefId, PASS_DEF_MAX) = .{},
 };
 
-pub const ShaderPassEditorSys = struct {};
+pub const ShaderPassEditorSys = struct {
+};
