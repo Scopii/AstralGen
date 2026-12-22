@@ -17,11 +17,6 @@ pub const SpecData = packed struct {
     threadZ: u32,
 };
 
-pub const GpuObjectData = extern struct {
-    posAndSize: [4]f32, // x, y, z, size
-    colorAndSdf: [4]f32, // r, g, b, sdfId
-};
-
 pub const ImGuiPushConstants = extern struct {
     scale: [2]f32,
     translate: [2]f32,

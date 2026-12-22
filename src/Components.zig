@@ -1,13 +1,11 @@
-const BufPassId = @import("../.configs/idConfig.zig").BufPassId;
 const zm = @import("zmath");
 
-pub const Transform = struct {
+pub const TransformComp = struct {
     pos: zm.Vec = zm.f32x4(0, 0, -5, 0),
     up: zm.Vec = zm.f32x4(0, 1, 0, 0),
     pitch: f32 = 0.0,
     yaw: f32 = 0.0,
     scale: zm.Vec = zm.f32x4(1, 1, 1, 0),
-    isDirty: bool = true,
 };
 
 pub const CameraComp = struct {

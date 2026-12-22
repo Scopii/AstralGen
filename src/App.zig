@@ -20,7 +20,7 @@ const InputSys = @import("input/InputSys.zig").InputSys;
 
 const CameraSys = @import("camera/CameraSys.zig").CameraSys;
 
-const RenderPrepSys = @import("renderPrep/RenderPrepSys.zig").RenderPrepSys;
+const EntitySys = @import("entity/Entity.zig").EntitySys;
 
 const ViewportSys = @import("viewport/ViewportSys.zig").ViewportSys;
 const Viewport = @import("viewport/Viewport.zig").Viewport;
@@ -123,18 +123,12 @@ pub const App = struct {
         // try ShaderSys.compile(&self.data.shader, &self.data.renderRegistry, "compositeVert.spv");
         // try ShaderSys.compile(&self.data.shader, &self.data.renderRegistry, "compositeFrag.spv");
 
-        for (0..rc.ENTITY_COUNT) |_| _ = try self.data.entityData.createRandomRenderEntity(&self.rng);
+        for (0..rc.ENTITY_COUNT) |_| _ = try EntitySys.createRandomRenderEntity(&self.data.entityData, &self.rng);
 
-        const mainCamId = try self.data.entityData.createCameraEntity(
-            .{ .pos = zm.f32x4(0, 5, -20, 0), .yaw = 170 },
-            .{ .bufName = "MainCamUB", .near = 0.1, .far = 100, .fov = 60 },
-        );
-        const debugCamId = try self.data.entityData.createCameraEntity(
-            .{ .pos = zm.f32x4(0, 20, -45, 0), .yaw = 170 },
-            .{ .bufName = "DebugCamUB", .near = 0.1, .far = 300, .fov = 110 },
-        );
+        const mainCamId = try CameraSys.createCamera(&self.data.cameraData, .{ .pos = zm.f32x4(0, 5, -20, 0), .yaw = 170 }, .{ .bufName = "MainCamUB", .near = 0.1, .far = 100, .fov = 60 });
+        const debugCamId = try CameraSys.createCamera(&self.data.cameraData, .{ .pos = zm.f32x4(0, 20, -45, 0), .yaw = 170 }, .{ .bufName = "DebugCamUB", .near = 0.1, .far = 300, .fov = 110 });
 
-        var viewport1 = Viewport{ .name = try .string("DepthView"), .renderCamEntityId = mainCamId, .viewCamEntityId = debugCamId, .areaX = 0, .areaY = 0, .areaWidth = 1, .areaHeight = 1 };
+        var viewport1 = Viewport{ .name = try .string("DepthView"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0, .areaY = 0, .areaWidth = 1, .areaHeight = 1 };
         try viewport1.outputTuples.append(.{ .texName = try .string("DepthViewTex"), .passName = try .string("DepthView") });
         ViewportSys.addViewport(&self.data.viewport, .id(10), viewport1);
 
@@ -143,7 +137,7 @@ pub const App = struct {
         try addWindow1.viewIds.appendSlice(&.{.id(10)});
         self.windowQueue.append(.{ .addWindow = addWindow1 });
 
-        var viewport2 = Viewport{ .name = try .string("MainWindow"), .renderCamEntityId = mainCamId, .viewCamEntityId = mainCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 1.0, .areaHeight = 1.0 };
+        var viewport2 = Viewport{ .name = try .string("MainWindow"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 1.0, .areaHeight = 1.0 };
         try viewport2.outputTuples.append(.{ .texName = try .string("RayMarchTex"), .passName = try .string("CompRayMarch") });
         ViewportSys.addViewport(&self.data.viewport, .id(1), viewport2);
 
@@ -152,22 +146,22 @@ pub const App = struct {
         try addWindow2.viewIds.appendSlice(&.{.id(1)});
         self.windowQueue.append(.{ .addWindow = addWindow2 });
 
-        var viewport3 = Viewport{ .name = try .string("Top Right"), .renderCamEntityId = mainCamId, .viewCamEntityId = mainCamId, .areaX = 0.5, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
+        var viewport3 = Viewport{ .name = try .string("Top Right"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.5, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport3.outputTuples.append(.{ .texName = try .string("GridTex"), .passName = try .string("QuantGridMain") });
         ViewportSys.addViewport(&self.data.viewport, .id(2), viewport3);
 
-        var viewport4 = Viewport{ .name = try .string("Top Left"), .renderCamEntityId = mainCamId, .viewCamEntityId = debugCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
+        var viewport4 = Viewport{ .name = try .string("Top Left"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0.0, .areaY = 0.0, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport4.outputTuples.append(.{ .texName = try .string("DebugGridTex"), .passName = try .string("QuantGridDebug") });
         try viewport4.outputTuples.append(.{ .texName = try .string("DebugGridTex"), .passName = try .string("EditorGridGridDebug") });
         ViewportSys.addViewport(&self.data.viewport, .id(3), viewport4);
 
-        var viewport5 = Viewport{ .name = try .string("Bot Left"), .renderCamEntityId = mainCamId, .viewCamEntityId = debugCamId, .areaX = 0.0, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
+        var viewport5 = Viewport{ .name = try .string("Bot Left"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0.0, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("QuantPlaneDebug") });
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("FrustumView") });
         try viewport5.outputTuples.append(.{ .texName = try .string("DebugPlaneTex"), .passName = try .string("EditorGridPlaneDebug") });
         ViewportSys.addViewport(&self.data.viewport, .id(4), viewport5);
 
-        var viewport6 = Viewport{ .name = try .string("Bot Right"), .renderCamEntityId = mainCamId, .viewCamEntityId = mainCamId, .areaX = 0.5, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
+        var viewport6 = Viewport{ .name = try .string("Bot Right"), .renderCamId = mainCamId, .viewCamId = mainCamId, .areaX = 0.5, .areaY = 0.5, .areaWidth = 0.5, .areaHeight = 0.5 };
         try viewport6.outputTuples.append(.{ .texName = try .string("PlaneTex"), .passName = try .string("QuantPlaneMain") });
         ViewportSys.addViewport(&self.data.viewport, .id(5), viewport6);
 
@@ -264,9 +258,9 @@ pub const App = struct {
                 frameData.runTime = TimeSys.getRuntime(&self.data.time, .seconds, f32);
                 frameData.deltaTime = @floatCast(dt);
 
-                try CameraSys.update(&self.data.entityData, dt, &self.data.viewport, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
+                try CameraSys.update(&self.data.cameraData, dt, &self.data.viewport, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
 
-                try RenderPrepSys.extractEntities(&self.data.entityData, &self.assignerQueue, self.memoryMan);
+                try EntitySys.update(&self.data.entityData, &self.assignerQueue, self.memoryMan);
 
                 try UiSys.beginFrames(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
 

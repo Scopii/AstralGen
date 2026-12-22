@@ -1,19 +1,28 @@
 const RenderAssignerQueue = @import("../renderAssigner/RenderAssignerQueue.zig").RenderAssignerQueue;
 const ViewportData = @import("../viewport/ViewportData.zig").ViewportData;
 const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
+const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
+const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
 const WindowData = @import("../window/WindowData.zig").WindowData;
-const EntityData = @import("../ecs/EntityData.zig").EntityData;
 const InputData = @import("../input/InputData.zig").InputData;
+const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
+const CameraId = @import("../.configs/idConfig.zig").CameraId;
+const rc = @import("../.configs/renderConfig.zig");
 const ac = @import("../.configs/appConfig.zig");
-const comp = @import("../ecs/Components.zig");
+const comp = @import("../Components.zig");
 const zm = @import("zmath");
 const std = @import("std");
 
 const M_PI = 3.14159;
 const TWO_PI = 2 * M_PI;
 
+pub const Camera = struct {
+    transformData: comp.TransformComp,
+    cameraData: comp.CameraComp,
+};
+
 // The memory layout of the Shader Buffer
-pub const CamData = extern struct {
+pub const CamGpuData = extern struct {
     viewProj: [4][4]f32,
     camPosAndFov: [4]f32,
     camDirAndAspectRatio: [4]f32,
@@ -22,9 +31,30 @@ pub const CamData = extern struct {
     nearAndFar: [2]f32,
 };
 
+pub const CameraData = struct {
+    cameraPool: KeyPool(u8, rc.ENTITY_MAX) = .{},
+    cameras: LinkedMap(Camera, rc.CAMERA_MAX, CameraId, rc.CAMERA_MAX) = .{},
+    dirtyCameras: LinkedMap(void, rc.CAMERA_MAX, CameraId, rc.CAMERA_MAX) = .{},
+};
+
 pub const CameraSys = struct {
+    pub fn createCamera(self: *CameraData, transformData: comp.TransformComp, cameraData: comp.CameraComp) !CameraId {
+        const key = self.cameraPool.tryReserveKey() orelse return error.EntityKeyPoolEmpty;
+        const camId: CameraId = .id(key);
+        const camera = Camera{ .cameraData = cameraData, .transformData = transformData };
+        self.cameras.upsert(camId, camera);
+        self.dirtyCameras.upsert(camId, {});
+        return camId;
+    }
+
+    pub fn destroyCamera(self: *CameraData, camId: CameraId) void {
+        self.cameras.remove(camId);
+        self.dirtyCameras.remove(camId);
+        self.cameraPool.freeKey(camId.val());
+    }
+
     pub fn update(
-        ecs: *EntityData,
+        self: *CameraData,
         dt: f64,
         viewportData: *const ViewportData,
         windowData: *const WindowData,
@@ -34,105 +64,99 @@ pub const CameraSys = struct {
     ) !void {
 
         // PROCESS STATE (Movement)
-        var activeCamId: ?u32 = null;
+        var activeCamId: ?CameraId = null;
 
         if (viewportData.selectedViewportId) |viewId| {
             if (viewportData.viewports.isKeyUsed(viewId)) {
                 const viewport = viewportData.viewports.getConstPtrByKey(viewId);
-                if (viewport.viewCamEntityId) |entityId| activeCamId = entityId.val();
+                if (viewport.viewCamId) |viewCamId| activeCamId = viewCamId;
             }
         }
 
         if (activeCamId != null and !windowData.uiActive) {
             const camId = activeCamId.?;
 
-            // Check if this Entity actually has both required components
-            if (ecs.transforms.isKeyUsed(camId) and ecs.cameras.isKeyUsed(camId)) {
-                var transform = ecs.transforms.getPtrByKey(camId);
-                var cam = ecs.cameras.getPtrByKey(camId);
-                const input = inputData;
+            const camera = self.cameras.getPtrByKey(camId);
+            var transform = &camera.transformData;
+            var cam = &camera.cameraData;
 
-                // Handle Rotation
-                if (input.mouseMoveX != 0 or input.mouseMoveY != 0) {
-                    transform.yaw -= input.mouseMoveX * ac.CAM_SENS;
-                    transform.pitch -= input.mouseMoveY * ac.CAM_SENS;
+            const input = inputData;
 
-                    transform.pitch = std.math.clamp(transform.pitch, -M_PI * 0.48, M_PI * 0.48);
-                    if (transform.yaw > M_PI) transform.yaw -= TWO_PI;
-                    if (transform.yaw < -M_PI) transform.yaw += TWO_PI;
+            // Handle Rotation
+            if (input.mouseMoveX != 0 or input.mouseMoveY != 0) {
+                transform.yaw -= input.mouseMoveX * ac.CAM_SENS;
+                transform.pitch -= input.mouseMoveY * ac.CAM_SENS;
 
-                    transform.isDirty = true;
-                }
+                transform.pitch = std.math.clamp(transform.pitch, -M_PI * 0.48, M_PI * 0.48);
+                if (transform.yaw > M_PI) transform.yaw -= TWO_PI;
+                if (transform.yaw < -M_PI) transform.yaw += TWO_PI;
 
-                // Handle Movement
-                const forward = getForward(transform.pitch, transform.yaw);
-                const right = zm.normalize3(zm.cross3(forward, transform.up));
-                const baseSpeed: f32 = if (input.speedMode) 3.0 else 1.0; // Speed increase Mode
-                const speed = @as(f32, @floatCast(ac.CAM_SPEED * dt * baseSpeed));
+                self.dirtyCameras.upsert(camId, {});
+            }
 
-                if (input.camForward) {
-                    transform.pos += forward * zm.splat(zm.Vec, speed);
-                    transform.isDirty = true;
-                }
-                if (input.camBackward) {
-                    transform.pos -= forward * zm.splat(zm.Vec, speed);
-                    transform.isDirty = true;
-                }
-                if (input.camLeft) {
-                    transform.pos -= right * zm.splat(zm.Vec, speed);
-                    transform.isDirty = true;
-                }
-                if (input.camRight) {
-                    transform.pos += right * zm.splat(zm.Vec, speed);
-                    transform.isDirty = true;
-                }
-                if (input.camUp) {
-                    transform.pos += transform.up * zm.splat(zm.Vec, speed);
-                    transform.isDirty = true;
-                }
-                if (input.camDown) {
-                    transform.pos -= transform.up * zm.splat(zm.Vec, speed);
-                    transform.isDirty = true;
-                }
+            // Handle Movement
+            const forward = getForward(transform.pitch, transform.yaw);
+            const right = zm.normalize3(zm.cross3(forward, transform.up));
+            const baseSpeed: f32 = if (input.speedMode) 3.0 else 1.0; // Speed increase Mode
+            const speed = @as(f32, @floatCast(ac.CAM_SPEED * dt * baseSpeed));
 
-                // Handle FOV
-                if (input.camFovInc) {
-                    if (cam.fov < 140) cam.fov += @floatCast(ac.CAM_FOV_CHANGE * dt);
-                    transform.isDirty = true;
-                }
-                if (input.camFovDec) {
-                    if (cam.fov > 40) cam.fov -= @floatCast(ac.CAM_FOV_CHANGE * dt);
-                    transform.isDirty = true;
-                }
+            if (input.camForward) {
+                transform.pos += forward * zm.splat(zm.Vec, speed);
+                self.dirtyCameras.upsert(camId, {});
+            }
+            if (input.camBackward) {
+                transform.pos -= forward * zm.splat(zm.Vec, speed);
+                self.dirtyCameras.upsert(camId, {});
+            }
+            if (input.camLeft) {
+                transform.pos -= right * zm.splat(zm.Vec, speed);
+                self.dirtyCameras.upsert(camId, {});
+            }
+            if (input.camRight) {
+                transform.pos += right * zm.splat(zm.Vec, speed);
+                self.dirtyCameras.upsert(camId, {});
+            }
+            if (input.camUp) {
+                transform.pos += transform.up * zm.splat(zm.Vec, speed);
+                self.dirtyCameras.upsert(camId, {});
+            }
+            if (input.camDown) {
+                transform.pos -= transform.up * zm.splat(zm.Vec, speed);
+                self.dirtyCameras.upsert(camId, {});
+            }
+
+            // Handle FOV
+            if (input.camFovInc) {
+                if (cam.fov < 140) cam.fov += @floatCast(ac.CAM_FOV_CHANGE * dt);
+                self.dirtyCameras.upsert(camId, {});
+            }
+            if (input.camFovDec) {
+                if (cam.fov > 40) cam.fov -= @floatCast(ac.CAM_FOV_CHANGE * dt);
+                self.dirtyCameras.upsert(camId, {});
             }
         }
 
         // EXTRACT STATE TO RENDERER
-        // Iterate linearly over all cameras
-        for (viewportData.viewports.getConstItems()) |viewport| {
-            const camEntityId = viewport.viewCamEntityId orelse continue;
 
-            if (!ecs.cameras.isKeyUsed(camEntityId.val())) continue;
-            if (!ecs.transforms.isKeyUsed(camEntityId.val())) continue;
+        for (0..self.dirtyCameras.getLen()) |index| {
+            const camId = self.dirtyCameras.getKeyByIndex(@intCast(index));
 
-            var transform = ecs.transforms.getPtrByKey(camEntityId.val());
-            const camComp = ecs.cameras.getPtrByKey(camEntityId.val());
+            const camera = self.cameras.getPtrByKey(camId);
+            const transform = &camera.transformData;
+            const camComp = &camera.cameraData;
 
-            if (transform.isDirty) {
-                // Calculate all GPU matrices based on raw component data
-                const camData = calculateCameraData(transform.*, camComp.*);
+            // Calculate all GPU matrices based on raw component data
+            const camData = calculateCameraData(transform.*, camComp.*);
 
-                // Queue to renderer
-                const arena = memoryMan.getGlobalArena();
-                const camDataPtr = try arena.create(CamData);
-                camDataPtr.* = camData;
+            // Queue to renderer
+            const arena = memoryMan.getGlobalArena();
+            const camDataPtr = try arena.create(CamGpuData);
+            camDataPtr.* = camData;
 
-                try assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string(camComp.bufName), .data = std.mem.asBytes(camDataPtr) } });
-
-                // Reset dirty flag
-                transform.isDirty = false;
-            }
+            try assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string(camComp.bufName), .data = std.mem.asBytes(camDataPtr) } });
         }
+
+        self.dirtyCameras.clear();
     }
 
     // PURE MATH HELPERS
@@ -146,7 +170,7 @@ pub const CameraSys = struct {
         ));
     }
 
-    fn calculateCameraData(transform: comp.Transform, cam: comp.CameraComp) CamData {
+    fn calculateCameraData(transform: comp.TransformComp, cam: comp.CameraComp) CamGpuData {
         const forward = getForward(transform.pitch, transform.yaw);
         const right = zm.normalize3(zm.cross3(forward, transform.up));
         const camUp = zm.normalize3(zm.cross3(right, forward));

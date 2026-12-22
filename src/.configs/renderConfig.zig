@@ -1,13 +1,15 @@
 const ClearColor = @import("../render/types/pass/AttachmentUse.zig").ClearColor;
-const GpuObjectData = @import("../render/help/Types.zig").GpuObjectData;
+const EntityGpuData = @import("../entity/Entity.zig").EntityGpuData;
 const TexDesc = @import("../render/types/res/Texture.zig").TexDesc;
 const BufDesc = @import("../render/types/res/Buffer.zig").BufDesc;
-const CameraData = @import("../camera/CameraSys.zig").CamData;
+const CamGpuData = @import("../camera/CameraSys.zig").CamGpuData;
 const vhT = @import("../render/help/Types.zig");
 const vk = @import("../.modules/vk.zig").c;
 
 pub const ENTITY_COUNT = 30;
 pub const ENTITY_MAX = 512;
+
+pub const CAMERA_MAX = 4;
 
 // Vulkan Validation Layers
 pub const VALIDATION = true;
@@ -59,7 +61,6 @@ pub const MAX_VERTEX_BUFS = 4;
 pub const MAX_VERTEX_ATTRIBS = 12;
 
 // FINAL
-
 
 // Frame Graph and Pass System
 pub const PASS_MAX = 32;
@@ -132,8 +133,8 @@ pub const RENDERER_CONFIG = struct {};
 pub const INDIRECT_SB = BufDesc{ .share = .transient, .mem = .Gpu, .typ = .Indirect, .len = 1, .elementSize = @sizeOf(vhT.IndirectData), .update = .PerFrame };
 pub const READBACK_SB = BufDesc{ .share = .persistent, .mem = .CpuRead, .typ = .Storage, .len = 1, .elementSize = @sizeOf(vhT.ReadbackData), .update = .PerFrame };
 
-pub const ENTITY_SB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Storage, .len = ENTITY_COUNT, .elementSize = @sizeOf(GpuObjectData), .update = .Rarely, .resize = .Fit };
-pub const CAMERA_UB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Uniform, .len = 1, .elementSize = @sizeOf(CameraData), .update = .Often, .resize = .Fit };
+pub const ENTITY_SB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Storage, .len = ENTITY_COUNT, .elementSize = @sizeOf(EntityGpuData), .update = .Rarely, .resize = .Fit };
+pub const CAMERA_UB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Uniform, .len = 1, .elementSize = @sizeOf(CamGpuData), .update = .Often, .resize = .Fit };
 
 pub const IMGUI_VB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Vertex, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };
 pub const IMGUI_IB = BufDesc{ .share = .persistent, .mem = .Gpu, .typ = .Index, .len = 1024 * 1024, .elementSize = 1, .update = .Often, .resize = .Grow };

@@ -1,5 +1,5 @@
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
-const EntityId = @import("../.configs/idConfig.zig").EntityId;
+const CameraId = @import("../.configs/idConfig.zig").CameraId;
 const String = @import("../globalHelper.zig").String;
 const rc = @import("../.configs/renderConfig.zig");
 
@@ -9,8 +9,8 @@ pub const Viewport = struct {
     areaY: f32 = 0.0,
     areaWidth: f32 = 1.0,
     areaHeight: f32 = 1.0,
-    renderCamEntityId: ?EntityId,
-    viewCamEntityId: ?EntityId,
+    renderCamId: ?CameraId,
+    viewCamId: ?CameraId,
     opacity: f32 = 1.0,
 
     outputTuples: FixedList(struct { texName: String(30, "NO_COMPOSITE_TEX_NAME"), passName: String(30, "NO_COMPOSITE_PASS_NAME") }, rc.MAX_COMPOSITES_PER_VIEWPORT) = .{},
