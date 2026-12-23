@@ -261,7 +261,7 @@ pub const App = struct {
 
                 try EntitySys.update(&self.data.entityData, &self.assignerQueue, self.memoryMan);
 
-                try UiSys.beginFrames(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
+                try UiSys.beginUiFrame(&self.data.ui, &self.data);
 
                 ShaderPassEditorUi.draw(&self.data.ui, &self.data.window);
                 RenderGraphEditorUi.draw(&self.data.ui, &self.data.window);
@@ -269,7 +269,7 @@ pub const App = struct {
                 PassInspectorUi.draw(&self.data.passInspector, &self.data.ui, &self.data.window, &self.data.viewport);
                 DemoUi.draw(&self.data.ui, &self.data.window);
 
-                try UiSys.endFrames(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
+                try UiSys.endUiFrame(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
 
                 if (rc.CPU_PROFILING) std.debug.print("Cpu pre-Renderer Delta {d:.3} ms, ({d:.1} Real FPS)\n", .{ dt * 0.000001, 1.0 / (dt * 0.000000001) });
 

@@ -44,12 +44,11 @@ pub const UiSys = struct {
         ui.initialized = true;
     }
 
-    pub fn beginFrames(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+    pub fn beginUiFrame(ui: *UiData, data: *const EngineData) !void {
         ui.uiNodes.clear();
         ui.uiDraws.clear();
         if (!ui.initialized or !data.window.uiActive) return;
 
-        try processTextures(ui, assignerQueue, memoryMan);
         const deltaTime: f32 = @as(f32, @floatFromInt(data.time.deltaTime)) * 1e-9;
 
         for (data.window.activeWindows.constSlice()) |*window| {
@@ -71,7 +70,9 @@ pub const UiSys = struct {
             // Count Tabbed UIs (Demo is standalone)
             var tabTags = window.uiTag;
             tabTags.DemoUi = false;
-            const tabbedCount = @popCount(@as(u6, @bitCast(tabTags)));
+
+            // const tabbedCount = @popCount(@as(u6, @bitCast(tabTags)));
+            const tabbedCount = @popCount(@as(@Int(.unsigned, @bitSizeOf(Window.UiTags)), @bitCast(tabTags)));
 
             const uiWindow = ui.uiWindows.getPtrByKey(window.id.val());
             uiWindow.hostOpen = tabbedCount > 0;
@@ -109,7 +110,7 @@ pub const UiSys = struct {
         }
     }
 
-    pub fn endFrames(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+    pub fn endUiFrame(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         if (!ui.initialized or !data.window.uiActive) return;
 
         for (data.window.activeWindows.constSlice()) |*window| {
@@ -124,6 +125,7 @@ pub const UiSys = struct {
             }
             zgui.render();
         }
+        try processTextures(ui, assignerQueue, memoryMan);
         try extractDrawData(ui, data, assignerQueue, memoryMan);
     }
 

@@ -33,4 +33,19 @@ extern "C"
     {
         return ImGui::GetIO().MouseWheel;
     }
+
+    void igui_dl_channels_split(int count)
+    {
+        ImGui::GetWindowDrawList()->ChannelsSplit(count);
+    }
+
+    void igui_dl_channels_set_current(int channel_index)
+    {
+        ImGui::GetWindowDrawList()->ChannelsSetCurrent(channel_index);
+    }
+
+    void igui_dl_channels_merge(void)
+    {
+        ImGui::GetWindowDrawList()->ChannelsMerge();
+    }
 }
