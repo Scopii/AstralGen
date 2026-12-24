@@ -4,6 +4,7 @@ const ViewportGpuData = @import("ViewportTypes.zig").ViewportGpuData;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const WindowData = @import("../window/WindowData.zig").WindowData;
 const ViewportId = @import("../.configs/idConfig.zig").ViewportId;
+const ViewportQueue = @import("ViewportQueue.zig").ViewportQueue;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
 const EngineData = @import("../EngineData.zig").EngineData;
 const Viewport = @import("ViewportTypes.zig").Viewport;
@@ -20,17 +21,38 @@ pub const ViewportData = struct {
 };
 
 pub const ViewportSys = struct {
-    pub fn update(self: *ViewportData, windowData: *const WindowData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+    pub fn update(self: *ViewportData, viewportQueue: *ViewportQueue, windowData: *const WindowData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+        // Consume Queue
+        for (viewportQueue.get()) |event| {
+            switch (event) {
+                .createDefault => _ = try addViewport(self, .{}),
+                .removeViewport => |inf| self.viewports.remove(inf.id),
+                .setName => |inf| self.viewports.getPtrByKey(inf.id).name = inf.name,
+                .setAreaX => |inf| self.viewports.getPtrByKey(inf.id).areaX = inf.areaX,
+                .setAreaY => |inf| self.viewports.getPtrByKey(inf.id).areaY = inf.areaY,
+                .setAreaWidth => |inf| self.viewports.getPtrByKey(inf.id).areaWidth = inf.areaWidth,
+                .setAreaHeight => |inf| self.viewports.getPtrByKey(inf.id).areaHeight = inf.areaHeight,
+                .setRenderCam => |inf| self.viewports.getPtrByKey(inf.id).renderCamId = inf.camId,
+                .setViewCam => |inf| self.viewports.getPtrByKey(inf.id).viewCamId = inf.camId,
+                .setOpacity => |inf| self.viewports.getPtrByKey(inf.id).opacity = inf.opacity,
+                .appendOutputTuple => |inf| try self.viewports.getPtrByKey(inf.id).outputTuples.append(inf.outputTuple),
+                .removeOutputTuple => |inf| self.viewports.getPtrByKey(inf.id).outputTuples.removeInOrder(inf.index),
+                .swapOutputTuple => |inf| self.viewports.getPtrByKey(inf.id).outputTuples.swap(inf.index1, inf.index2),
+            }
+        }
+        viewportQueue.clear();
+
+        // Assign Selected Viewport
         self.selectedViewportId = null;
 
         if (windowData.mainWindowId) |windowId| {
             const mainWindow = windowData.windows.getConstPtrByKey(windowId);
-
             if (mainWindow.viewIds.constSlice().len > 0) {
                 self.selectedViewportId = mainWindow.viewIds.constSlice()[0]; // ONLY TAKES FIRST!
             }
         }
 
+        // Filter Active Viewports
         self.activeViewportIds.clear();
 
         for (windowData.activeWindows.constSlice()) |window| {
@@ -41,6 +63,7 @@ pub const ViewportSys = struct {
             }
         }
 
+        // Update GPU Buffer
         if (self.dirtyViewports.getLen() > 0) {
             const arena = memoryMan.getGlobalArena();
             const updatePtr = try arena.alloc(ViewportGpuData, rc.MAX_VIEWPORTS);

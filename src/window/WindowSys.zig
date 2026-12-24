@@ -75,7 +75,7 @@ pub const WindowSys = struct {
                 .setAllowResize => |inf| self.windows.getPtrByKey(inf.id).setAllowResize(inf.val),
                 .setRelativeMouse => |inf| self.windows.getPtrByKey(inf.id).setRelativeMouseMode(inf.val),
                 .appendViewport => |inf| try self.windows.getPtrByKey(inf.id).viewIds.append(inf.viewId),
-                .removeViewport => |inf| self.windows.getPtrByKey(inf.id).viewIds.swapRemove(inf.index),
+                .removeViewport => |inf| self.windows.getPtrByKey(inf.id).viewIds.removeInOrder(inf.index),
                 .swapViewports => |inf| self.windows.getPtrByKey(inf.id).viewIds.swap(inf.index1, inf.index2),
             }
         }

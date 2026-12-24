@@ -64,6 +64,12 @@ pub fn FixedList(comptime ItemType: type, comptime capacity: usize) type {
             if (index != self.len) self.buffer[index] = self.buffer[self.len];
         }
 
+        pub fn removeInOrder(self: *Self, index: u32) void {
+            std.debug.assert(index < self.len);
+            @memmove(self.buffer[index .. self.len - 1], self.buffer[index + 1 .. self.len]);
+            self.len -= 1;
+        }
+
         pub fn swapRemoveReturn(self: *Self, index: u32) ItemType {
             std.debug.assert(index < self.len);
             const removed = self.buffer[index];

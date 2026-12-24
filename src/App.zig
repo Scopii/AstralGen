@@ -24,6 +24,9 @@ const EntitySys = @import("entity/Entity.zig").EntitySys;
 
 const ViewportSys = @import("viewport/Viewport.zig").ViewportSys;
 const Viewport = @import("viewport/ViewportTypes.zig").Viewport;
+const ViewportQueue = @import("viewport/ViewportQueue.zig").ViewportQueue;
+
+const CameraQueue = @import("camera/CameraQueue.zig").CameraQueue;
 
 const RenderRegistrySys = @import("renderRegistry/RenderRegistrySys.zig").RenderRegistrySys;
 
@@ -65,6 +68,8 @@ pub const App = struct {
     assignerQueue: RenderAssignerQueue = .{},
     rendererQueue: RendererQueue = .{},
     rendererOutQueue: RendererOutQueue = .{},
+    viewportQueue: ViewportQueue = .{},
+    cameraQueue: CameraQueue = .{},
 
     renderer: Renderer,
 
@@ -241,7 +246,7 @@ pub const App = struct {
 
                 try WindowSys.updateActiveWindows(&self.data.window);
 
-                try ViewportSys.update(&self.data.viewport, &self.data.window, &self.assignerQueue, self.memoryMan);
+                try ViewportSys.update(&self.data.viewport, &self.viewportQueue, &self.data.window, &self.assignerQueue, self.memoryMan);
 
                 // Close Or Idle
                 if (self.data.input.closeApp or self.data.window.appExit) return;
@@ -254,7 +259,7 @@ pub const App = struct {
                 frameData.deltaTime = @floatCast(dt);
                 // try self.assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("FrameSB"), .data = std.mem.asBytes(&frameData) } });
 
-                try CameraSys.update(&self.data.cameraData, dt, &self.data.viewport, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
+                try CameraSys.update(&self.data.cameraData, &self.cameraQueue, dt, &self.data.viewport, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
 
                 try EntitySys.update(&self.data.entityData, &self.assignerQueue, self.memoryMan);
 

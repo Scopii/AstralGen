@@ -7,6 +7,7 @@ const WindowData = @import("../window/WindowData.zig").WindowData;
 const InputData = @import("../input/InputData.zig").InputData;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
 const CameraId = @import("../.configs/idConfig.zig").CameraId;
+const CameraQueue = @import("CameraQueue.zig").CameraQueue;
 const rc = @import("../.configs/renderConfig.zig");
 const ac = @import("../.configs/appConfig.zig");
 const comp = @import("../Components.zig");
@@ -55,6 +56,7 @@ pub const CameraSys = struct {
 
     pub fn update(
         self: *CameraData,
+        cameraQueue: *CameraQueue,
         dt: f64,
         viewportData: *const ViewportData,
         windowData: *const WindowData,
@@ -62,6 +64,23 @@ pub const CameraSys = struct {
         assignerQueue: *RenderAssignerQueue,
         memoryMan: *MemoryManager,
     ) !void {
+        // Process Queue
+        for (cameraQueue.get()) |_| {
+            // switch (cameraEvent) {
+            //     .createDefault => createCamera(self, .{}, .{ .bufName = "Test" }),
+            //     .delete => |inf| destroyCamera(self, inf.id),
+            //     .setPosX => |inf| self.,
+            //     .setPosY => |inf| {},
+            //     .setPosZ => |inf| {},
+            //     .setPitch => |inf| {},
+            //     .setYaw => |inf| {},
+            //     .setFov => |inf| {},
+            //     .setAspectWidth => |inf| {},
+            //     .setAspectHeight => |inf| {},
+            //     .setNearPlane => |inf| {},
+            //     .setFarPlane => |inf| {},
+            // }
+        }
 
         // PROCESS STATE (Movement)
         var activeCamId: ?CameraId = null;
