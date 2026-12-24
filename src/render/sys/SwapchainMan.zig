@@ -1,4 +1,5 @@
 const RendererOutQueue = @import("../RendererOutQueue.zig").RendererOutQueue;
+const WindowExtent = @import("../../window/Window.zig").Window.WindowExtent;
 const LinkedMap = @import("../../.structures/LinkedMap.zig").LinkedMap;
 const SimpleMap = @import("../../.structures/SimpleMap.zig").SimpleMap;
 const Swapchain = @import("../types/base/Swapchain.zig").Swapchain;
@@ -130,15 +131,15 @@ pub const SwapchainMan = struct {
 
     pub fn createSwapchain(self: *SwapchainMan, window: Window) !void {
         const surface = try createSurface(window.handle, self.instance);
-        const swapchain = try Swapchain.init(self.alloc, self.gpi, surface, window.extent, self.gpu, null, window.id);
+        const swapchain = try Swapchain.init(self.alloc, self.gpi, surface, .{ .width = @intCast(window.extent.width), .height = @intCast(window.extent.height) }, self.gpu, null, window.id);
         self.hiddenSwapchains.upsert(window.id, rc.MAX_IN_FLIGHT);
         self.swapchains.upsert(window.id, swapchain);
         std.debug.print("Swapchain added to Window {}\n", .{window.id.val()});
     }
 
-    pub fn recreateSwapchain(self: *SwapchainMan, windowId: WindowId, newExtent: vk.VkExtent2D) !void {
+    pub fn recreateSwapchain(self: *SwapchainMan, windowId: WindowId, newExtent: WindowExtent) !void {
         const swapchainPtr = self.swapchains.getPtrByKey(windowId);
-        try swapchainPtr.recreate(self.alloc, self.gpi, self.gpu, self.instance, newExtent);
+        try swapchainPtr.recreate(self.alloc, self.gpi, self.gpu, self.instance, .{ .height = @intCast(newExtent.height), .width = @intCast(newExtent.width) });
         self.hiddenSwapchains.upsert(windowId, rc.MAX_IN_FLIGHT);
         std.debug.print("Swapchain recreated\n", .{});
     }

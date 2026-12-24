@@ -4,6 +4,7 @@ const UiNode = @import("../render/types/pass/RenderNode.zig").UiNode;
 const TexPassId = @import("../renderGraph/components.zig").TexPassId;
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
+const WindowId = @import("../.configs/idConfig.zig").WindowId;
 const EngineData = @import("../EngineData.zig").EngineData;
 const Window = @import("../window/Window.zig").Window;
 const rc = @import("../.configs/renderConfig.zig");
@@ -19,7 +20,7 @@ pub const UiData = struct {
     pub const UiDraws = FixedList(UiNode.UiDraw, 1024);
     pub const UiWindow = struct { context: *anyopaque, hostOpen: bool = false, useTabs: bool = false, tabBarOpen: bool = false };
 
-    uiWindows: LinkedMap(UiWindow, rc.MAX_WINDOWS, u32, rc.MAX_WINDOWS + 32) = .{},
+    uiWindows: LinkedMap(UiWindow, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOWS + 32) = .{},
     initialized: bool = false,
     baseContext: ?*anyopaque = null,
     fontAtlas: ?*anyopaque = null,
@@ -53,9 +54,9 @@ pub const UiSys = struct {
 
         for (data.window.activeWindows.constSlice()) |*window| {
             // Create or Select Context
-            if (!ui.uiWindows.isKeyUsed(window.id.val())) {
+            if (!ui.uiWindows.isKeyUsed(window.id)) {
                 const context = ig.igui_create_context(@ptrCast(ui.fontAtlas));
-                ui.uiWindows.upsert(window.id.val(), .{ .context = @ptrCast(context) });
+                ui.uiWindows.upsert(window.id, .{ .context = @ptrCast(context) });
                 ig.igui_set_current_context(@ptrCast(context));
                 if (!ImGui_ImplSDL3_InitForVulkan(window.handle)) unreachable;
                 zgui.io.setBackendFlags(.{ .renderer_has_textures = true, .renderer_has_vtx_offset = true });
@@ -74,7 +75,7 @@ pub const UiSys = struct {
             // const tabbedCount = @popCount(@as(u6, @bitCast(tabTags)));
             const tabbedCount = @popCount(@as(@Int(.unsigned, @bitSizeOf(Window.UiTags)), @bitCast(tabTags)));
 
-            const uiWindow = ui.uiWindows.getPtrByKey(window.id.val());
+            const uiWindow = ui.uiWindows.getPtrByKey(window.id);
             uiWindow.hostOpen = tabbedCount > 0;
             uiWindow.useTabs = tabbedCount > 1;
             uiWindow.tabBarOpen = false;
@@ -115,7 +116,7 @@ pub const UiSys = struct {
 
         for (data.window.activeWindows.constSlice()) |*window| {
             selectWindow(ui, window);
-            const uiWindow = ui.uiWindows.getConstPtrByKey(window.id.val());
+            const uiWindow = ui.uiWindows.getConstPtrByKey(window.id);
 
             if (uiWindow.tabBarOpen) zgui.endTabBar();
             if (uiWindow.hostOpen) {
@@ -130,17 +131,17 @@ pub const UiSys = struct {
     }
 
     pub fn beginTab(ui: *const UiData, window: *const Window, name: [:0]const u8) bool {
-        const uiWindow = ui.uiWindows.getConstPtrByKey(window.id.val());
+        const uiWindow = ui.uiWindows.getConstPtrByKey(window.id);
         if (uiWindow.tabBarOpen) return zgui.beginTabItem(name, .{});
         return !uiWindow.useTabs; // Single UI draws directly into host
     }
 
     pub fn endTab(ui: *const UiData, window: *const Window) void {
-        if (ui.uiWindows.getConstPtrByKey(window.id.val()).tabBarOpen) zgui.endTabItem();
+        if (ui.uiWindows.getConstPtrByKey(window.id).tabBarOpen) zgui.endTabItem();
     }
 
     pub fn selectWindow(ui: *const UiData, window: *const Window) void {
-        ig.igui_set_current_context(@ptrCast(ui.uiWindows.getByKey(window.id.val()).context));
+        ig.igui_set_current_context(@ptrCast(ui.uiWindows.getByKey(window.id).context));
     }
 
     fn processTextures(ui: *UiData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {

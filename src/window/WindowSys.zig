@@ -45,7 +45,7 @@ pub const WindowSys = struct {
         for (rendererOutQueue.get()) |event| {
             switch (event) {
                 .framePresentedForWindow => |windowId| {
-                    const hiddenWindow = self.windows.getPtrByKey(windowId.val());
+                    const hiddenWindow = self.windows.getPtrByKey(windowId);
                     hiddenWindow.show();
                     hiddenWindow.setOpacity(1.0);
 
@@ -62,6 +62,21 @@ pub const WindowSys = struct {
         for (windowQueue.get()) |windowEvent| {
             switch (windowEvent) {
                 .addWindow => |inf| try addWindow(self, inf.title.getCString(), inf.w, inf.h, inf.x, inf.y, inf.resize, inf.viewIds.constSlice(), inf.uiTags),
+                .addDefaultWindow => try addWindow(self, "title", 1280, 720, 500, 500, true, &.{}, .{}),
+                .deleteWindow => |inf| self.windows.getPtrByKey(inf.id).setState(.needDelete),
+                .setUiTag => |inf| self.windows.getPtrByKey(inf.id).uiTag.set(inf.uiTag, inf.val),
+                .setHeight => |inf| self.windows.getPtrByKey(inf.id).setHeight(inf.height),
+                .setWidth => |inf| self.windows.getPtrByKey(inf.id).setWidth(inf.width),
+                .setX => |inf| self.windows.getPtrByKey(inf.id).setX(inf.x),
+                .setY => |inf| self.windows.getPtrByKey(inf.id).setY(inf.y),
+                .setOpacity => |inf| self.windows.getPtrByKey(inf.id).setOpacity(inf.opacity),
+                .setTitle => |inf| self.windows.getPtrByKey(inf.id).setTitle(inf.title),
+                .setBordered => |inf| self.windows.getPtrByKey(inf.id).setBordered(inf.val),
+                .setAllowResize => |inf| self.windows.getPtrByKey(inf.id).setAllowResize(inf.val),
+                .setRelativeMouse => |inf| self.windows.getPtrByKey(inf.id).setRelativeMouseMode(inf.val),
+                .appendViewport => |inf| try self.windows.getPtrByKey(inf.id).viewIds.append(inf.viewId),
+                .removeViewport => |inf| self.windows.getPtrByKey(inf.id).viewIds.swapRemove(inf.index),
+                .swapViewports => |inf| self.windows.getPtrByKey(inf.id).viewIds.swap(inf.index1, inf.index2),
             }
         }
         windowQueue.clear();
@@ -69,8 +84,7 @@ pub const WindowSys = struct {
         try if (inputData.toggleFullscreen) toggleMainFullscreen(self);
         if (inputData.toggleImgui) toogleUiMode(self);
 
-        const changedWindows = getChangedWindows(self);
-        for (changedWindows) |changedWindow| {
+        for (self.changedWindows.constSlice()) |changedWindow| {
             try rendererQueue.append(.{ .updateWindowState = changedWindow });
         }
 
@@ -94,17 +108,16 @@ pub const WindowSys = struct {
         _ = sdl.SDL_SetNumberProperty(props, sdl.SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, @intCast(h));
         _ = sdl.SDL_SetStringProperty(props, sdl.SDL_PROP_WINDOW_CREATE_TITLE_STRING, title.ptr);
 
-        const window = try Window.init(props, vk.VkExtent2D{ .width = @intCast(w), .height = @intCast(h) }, resize, viewIds, title[0..title.len], uiTags);
+        const window = try Window.init(props, Window.WindowExtent{ .width = @intCast(w), .height = @intCast(h) }, resize, viewIds, title[0..title.len], uiTags);
         window.minimize();
 
         // window.setRelativeMouseMode(false);
-        const windowIdVal = window.id.val();
-        self.windows.upsert(windowIdVal, window);
+        self.windows.upsert(window.id, window);
 
-        try self.changedWindows.append(self.windows.getByKey(windowIdVal));
+        try self.changedWindows.append(self.windows.getByKey(window.id));
         self.openWindows += 1;
-        self.mainWindow = self.windows.getPtrByKey(windowIdVal);
-        std.debug.print("Window ID {} created\n", .{windowIdVal});
+        self.mainWindowId = window.id;
+        std.debug.print("Window ID {} created\n", .{window.id});
 
         self.updateCounter += 1;
     }
@@ -113,13 +126,9 @@ pub const WindowSys = struct {
         _ = sdl.SDL_ShowSimpleMessageBox(sdl.SDL_MESSAGEBOX_ERROR, title.ptr, message.ptr, null);
     }
 
-    fn getChangedWindows(self: *WindowData) []Window {
-        return self.changedWindows.slice();
-    }
-
     fn cleanupChangesWindows(self: *WindowData) void {
         for (self.changedWindows.slice()) |tempWindow| {
-            const actualWindow = self.windows.getPtrByKey(tempWindow.id.val());
+            const actualWindow = self.windows.getPtrByKey(tempWindow.id);
 
             switch (tempWindow.state) {
                 .needDelete => destroyWindow(self, actualWindow.id),
@@ -134,7 +143,7 @@ pub const WindowSys = struct {
 
     fn toogleUiMode(self: *WindowData) void {
         if (self.uiActive == true) self.uiActive = false else self.uiActive = true;
-        if (self.mainWindow) |window| window.setRelativeMouseMode(!self.uiActive);
+        if (self.mainWindowId) |windowId| self.windows.getPtrByKey(windowId).setRelativeMouseMode(!self.uiActive);
         std.debug.print("WindowSys: UI Toggle {}\n", .{self.uiActive});
     }
 
@@ -158,13 +167,14 @@ pub const WindowSys = struct {
         }
     }
 
-    fn processGuiEvent(self: *const WindowData, uiData: *const UiData, windowId: u32, event: *const sdl.SDL_Event) void {
+    fn processGuiEvent(self: *const WindowData, uiData: *const UiData, windowId: ?WindowId, event: *const sdl.SDL_Event) void {
         if (!uiData.initialized) return;
 
-        var targetId = windowId;
-        if (windowId == 0) { // Global Events pushed to main Window? (Are they actually?)
-            if (self.mainWindow) |mainWindow| {
-                targetId = mainWindow.id.val();
+        var targetId = windowId orelse if (self.mainWindowId) |mainWindow| mainWindow else return;
+
+        if (windowId == null) { // Global Events pushed to main Window? (Are they actually?)
+            if (self.mainWindowId) |mainWindow| {
+                targetId = mainWindow;
             } else return;
         }
 
@@ -175,13 +185,13 @@ pub const WindowSys = struct {
         _ = ImGui_ImplSDL3_ProcessEvent(event);
     }
 
-    fn getEventWindowId(event: *sdl.SDL_Event) u32 {
+    fn getEventWindowId(event: *sdl.SDL_Event) ?WindowId {
         return switch (event.type) {
-            sdl.SDL_EVENT_MOUSE_BUTTON_DOWN, sdl.SDL_EVENT_MOUSE_BUTTON_UP => event.button.windowID,
-            sdl.SDL_EVENT_MOUSE_MOTION => event.motion.windowID,
-            sdl.SDL_EVENT_MOUSE_WHEEL => event.wheel.windowID,
-            sdl.SDL_EVENT_KEY_DOWN, sdl.SDL_EVENT_KEY_UP => event.key.windowID,
-            sdl.SDL_EVENT_TEXT_INPUT => event.text.windowID,
+            sdl.SDL_EVENT_MOUSE_BUTTON_DOWN, sdl.SDL_EVENT_MOUSE_BUTTON_UP => .id(event.button.windowID),
+            sdl.SDL_EVENT_MOUSE_MOTION => .id(event.motion.windowID),
+            sdl.SDL_EVENT_MOUSE_WHEEL => .id(event.wheel.windowID),
+            sdl.SDL_EVENT_KEY_DOWN, sdl.SDL_EVENT_KEY_UP => .id(event.key.windowID),
+            sdl.SDL_EVENT_TEXT_INPUT => .id(event.text.windowID),
 
             sdl.SDL_EVENT_WINDOW_FOCUS_LOST,
             sdl.SDL_EVENT_WINDOW_FOCUS_GAINED,
@@ -190,21 +200,22 @@ pub const WindowSys = struct {
             sdl.SDL_EVENT_WINDOW_MINIMIZED,
             sdl.SDL_EVENT_WINDOW_RESTORED,
             sdl.SDL_EVENT_WINDOW_RESIZED,
-            => event.window.windowID,
-            else => 0,
+            => .id(event.window.windowID),
+            else => null,
         };
     }
 
     fn destroyWindow(self: *WindowData, windowId: WindowId) void {
-        const window = self.windows.getByKey(windowId.val());
+        const window = self.windows.getByKey(windowId);
         window.deinit();
-        self.windows.remove(windowId.val());
+        self.windows.remove(windowId);
 
         self.updateCounter += 1;
     }
 
     fn toggleMainFullscreen(self: *WindowData) !void {
-        if (self.mainWindow) |window| {
+        if (self.mainWindowId) |windowId| {
+            const window = self.windows.getPtrByKey(windowId);
             window.setOpacity(0);
             // window.hide();
 
@@ -222,23 +233,24 @@ pub const WindowSys = struct {
 
     fn processWindowEvent(self: *WindowData, event: *sdl.SDL_Event) !void {
         const id = event.window.windowID;
+        const windowId: WindowId = .id(id);
 
-        if (!self.windows.isKeyUsed(id)) return;
+        if (!self.windows.isKeyUsed(windowId)) return;
 
-        var window = self.windows.getPtrByKey(id);
+        var window = self.windows.getPtrByKey(windowId);
 
         switch (event.type) {
             sdl.SDL_EVENT_WINDOW_FOCUS_LOST => {
                 std.debug.print("Main Window Lost\n", .{});
                 window.setRelativeMouseMode(false);
-                self.mainWindow = null;
+                self.mainWindowId = null;
                 return; // Should not append window changes?
             },
             sdl.SDL_EVENT_WINDOW_FOCUS_GAINED => {
                 std.debug.print("Main Window Set\n", .{});
                 // const shouldBeRelative = if (self.uiActive == true) window.relativeMouse else false;
                 window.setRelativeMouseMode(!self.uiActive);
-                self.mainWindow = window;
+                self.mainWindowId = windowId;
                 return; // Should not append window changes?
             },
             sdl.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => { // (alternative) sdl.SDL_EVENT_WINDOW_RESIZED
@@ -255,6 +267,7 @@ pub const WindowSys = struct {
                 if (window.getState() == .active) self.openWindows -= 1;
                 window.hide();
                 window.setState(.needDelete);
+                self.mainWindowId = null;
             },
             sdl.SDL_EVENT_WINDOW_MINIMIZED, sdl.SDL_EVENT_WINDOW_OCCLUDED => {
                 self.updateCounter += 1;

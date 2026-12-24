@@ -209,7 +209,7 @@ pub const RenderCompilerSys = struct {
 
     fn fillUiPassHardwareIdCmds(self: *RenderCompilerData, assigner: *const RenderAssignerData, registry: *const RenderRegistryData, uiData: *const UiData, windowData: *const WindowData) !void {
         for (uiData.uiNodes.constSlice()) |uiNode| {
-            if (windowData.windows.isKeyUsed(uiNode.windowId.val()) == false) return error.UiRenderCompileCantFindWindowId;
+            if (windowData.windows.isKeyUsed(uiNode.windowId) == false) return error.UiRenderCompileCantFindWindowId;
 
             const imguiVBPassId = try registry.getBufferPassId(uiNode.imguiVB.get());
             const imguiIBPassId = try registry.getBufferPassId(uiNode.imguiIB.get());
@@ -275,7 +275,7 @@ pub const RenderCompilerSys = struct {
             try setIndexBuf(self, .{ .buf = imguiIB, .indexType = vk.VK_INDEX_TYPE_UINT16 });
             try bindIndexInput(self);
 
-            const window = windowData.windows.getConstPtrByKey(uiNode.windowId.val());
+            const window = windowData.windows.getConstPtrByKey(uiNode.windowId);
 
             const scaleX = 2.0 / uiNode.displaySize[0];
             const scaleY = 2.0 / uiNode.displaySize[1];

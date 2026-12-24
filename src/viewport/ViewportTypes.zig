@@ -17,7 +17,7 @@ pub const Viewport = struct {
 
     pub const PixelRect = struct { x: i32, y: i32, width: u32, height: u32 };
 
-    pub fn calcPixelRect(self: *const Viewport, extentWidth: u32, extentHeight: u32) PixelRect {
+    pub fn calcPixelRect(self: *const Viewport, extentWidth: c_int, extentHeight: c_int) PixelRect {
         const w: f32 = @floatFromInt(extentWidth);
         const h: f32 = @floatFromInt(extentHeight);
         return .{

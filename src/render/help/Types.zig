@@ -33,8 +33,8 @@ pub const CompositePushData = extern struct {
 };
 
 pub const GpuFrameData = extern struct {
-    runtime: f32,
-    deltaTime: f32,
+    runTime: f32 = 0,
+    deltaTime: f32 = 0,
 };
 
 // pub const RootPushData = extern struct {

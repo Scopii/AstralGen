@@ -1,3 +1,4 @@
+const WindowExtent = @import("../../../window/Window.zig").Window.WindowExtent;
 const TexPassId = @import("../../../.configs/idConfig.zig").TexPassId;
 const WindowId = @import("../../../.configs/idConfig.zig").WindowId;
 const SimpleTexture = @import("../res/Texture.zig").SimpleTexture;

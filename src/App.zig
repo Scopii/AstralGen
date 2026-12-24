@@ -38,6 +38,8 @@ const RendererOutQueue = @import("render/RendererOutQueue.zig").RendererOutQueue
 const RendererQueue = @import("render/RendererQueue.zig").RendererQueue;
 const Renderer = @import("render/Renderer.zig").Renderer;
 
+const GpuFrameData = @import("render/help/Types.zig").GpuFrameData;
+
 const UiSys = @import("ui/Ui.zig").UiSys;
 
 const ProfilerUi = @import("profiler/ProfilerUi.zig").ProfilerUi;
@@ -49,11 +51,6 @@ const ShaderPassEditorUi = @import("shaderPassEditor/ShaderPassEditorUi.zig").Sh
 const RenderGraphEditorUi = @import("renderGraphEditor/RenderGraphEditorUi.zig").RenderGraphEditorUi;
 
 const DemoUi = @import("demoUi/DemoUi.zig").DemoUi;
-
-pub const FrameData = struct {
-    runTime: f32,
-    deltaTime: f32,
-};
 
 pub const App = struct {
     memoryMan: *MemoryManager,
@@ -211,7 +208,7 @@ pub const App = struct {
 
     pub fn run(self: *App) !void {
         const renderer = &self.renderer;
-        var frameData: FrameData = undefined;
+        var frameData: GpuFrameData = .{};
 
         TimeSys.init(&self.data.time, self.io);
 

@@ -23,7 +23,9 @@ pub const ViewportSys = struct {
     pub fn update(self: *ViewportData, windowData: *const WindowData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         self.selectedViewportId = null;
 
-        if (windowData.mainWindow) |mainWindow| {
+        if (windowData.mainWindowId) |windowId| {
+            const mainWindow = windowData.windows.getConstPtrByKey(windowId);
+
             if (mainWindow.viewIds.constSlice().len > 0) {
                 self.selectedViewportId = mainWindow.viewIds.constSlice()[0]; // ONLY TAKES FIRST!
             }

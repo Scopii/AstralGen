@@ -26,7 +26,7 @@
 // pub const MAX_VIEWPORT_WINDOW_LINKS: u16 = 64;
 
 pub const RenderGraphEditorData = struct {
-    // updateCounter: u64 = 0,
+    updateCounter: u64 = 0,
 
     // windowPool: KeyPool(u8, rc.MAX_WINDOWS) = .{},
     // windowNodes: LinkedMap(WindowNode, rc.MAX_WINDOWS, u8, rc.MAX_WINDOW_KEYSPACE) = .{},

@@ -8,7 +8,7 @@ pub const RenderGraphEditorUi = struct {
         if (!windowData.uiActive) return;
 
         for (windowData.activeWindows.constSlice()) |*window| {
-            if (!window.uiTag.ShaderPassEditor) continue;
+            if (!window.uiTag.RenderGraphEditor) continue;
             UiSys.selectWindow(ui, window);
         }
     }
