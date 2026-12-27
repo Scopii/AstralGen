@@ -50,12 +50,16 @@ const ProfilerUi = @import("profiler/ProfilerUi.zig").ProfilerUi;
 const PassInspectorUi = @import("passInspector/PassInspector.zig").PassInspectorUi;
 
 const ShaderPassEditorUi = @import("shaderPassEditor/ShaderPassEditorUi.zig").ShaderPassEditorUi;
+const ShaderPassEditorSys = @import("shaderPassEditor/ShaderPassEditor.zig").ShaderPassEditorSys;
 
 const RenderGraphEditorUi = @import("renderGraphEditor/RenderGraphEditorUi.zig").RenderGraphEditorUi;
 
 const DemoUi = @import("demoUi/DemoUi.zig").DemoUi;
 
+const IdAllocator = @import("core/IdAllocator.zig").IdAllocator;
+
 pub const App = struct {
+    idAllocator: IdAllocator = {},
     memoryMan: *MemoryManager,
     io: std.Io,
     rng: RNGenerator,
@@ -117,6 +121,8 @@ pub const App = struct {
 
     pub fn setupEntities(self: *App) !void {
         try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
+        
+        try ShaderPassEditorSys.init(&self.data.shaderPassEditor);
 
         if (sc.SHADER_LAUNCH_COMPILE_ALL == true) ShaderSys.compileAll(&self.data.shader, &self.data.renderRegistry);
 
@@ -265,7 +271,8 @@ pub const App = struct {
 
                 try UiSys.beginUiFrame(&self.data.ui, &self.data);
 
-                ShaderPassEditorUi.draw(&self.data.ui, &self.data.window);
+                ShaderPassEditorUi.draw(&self.data.shaderPassEditor, &self.data.ui, &self.data.window);
+
                 RenderGraphEditorUi.draw(&self.data.ui, &self.data.window);
                 ProfilerUi.draw(&self.data.profiler, &self.data.ui, &self.data.window, &self.renderer);
                 PassInspectorUi.draw(&self.data.passInspector, &self.data.ui, &self.data.window, &self.data.viewport);

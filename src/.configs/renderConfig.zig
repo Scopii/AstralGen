@@ -53,6 +53,7 @@ pub const WINDOW_LINK_MAX = 32;
 // FINAL
 
 pub const MAX_INPUTS_PER_SHADER_LAYOUT = 16;
+pub const MAX_INPUTS_PER_PASS = 16;
 pub const MAX_SHADER_LAYOUT_PER_SHADER = 4;
 pub const SHADER_LAYOUT_MAX = 100;
 pub const SHADER_MAX = 100;

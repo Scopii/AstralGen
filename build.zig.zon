@@ -34,8 +34,8 @@
             .hash = "N-V-__8AAIutPgABk6NlXZhlJ5P8qVECvakZIKoO94h7xUOw",
         },
         .sdl3 = .{
-            .url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.4/SDL3-3.4.4.tar.gz",
-            .hash = "N-V-__8AAFBd8gLU8L-pRGmSU4fr2bXYLPy4vz7A7hznx_Wq",
+            .url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz",
+            .hash = "N-V-__8AAKzF9wKdx1-blMGb0E3M34Ir0wDu2l2FX9ZrzB5_",
         },
         .translate_c = .{
             .url = "git+https://codeberg.org/ziglang/translate-c?ref=zig-0.17.x#cfac21f3199b2b02ce3fd7db652aa456421fe4ab",

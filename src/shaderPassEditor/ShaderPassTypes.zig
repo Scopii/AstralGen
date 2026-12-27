@@ -3,6 +3,22 @@ const String = @import("../globalHelper.zig").String;
 const vk = @import("../.modules/vk.zig").c;
 const rc = @import("../.configs/renderConfig.zig");
 
+pub const TexDim = enum {
+    // Tex1D,
+    Tex2D,
+    // Tex3D,
+    // TexCube,
+    // Tex2DArray,
+};
+pub const TexElemType = enum {
+    Float,
+    Float2,
+    Float4,
+    Half4,
+    Uint,
+    Int,
+};
+
 pub const ColorAttAccess = enum {
     Write, // overwrite / clear (no read of previous contents)
     ReadWrite, // load existing contents / alpha blend over previous pass
