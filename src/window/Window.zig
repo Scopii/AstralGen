@@ -11,10 +11,11 @@ pub const Window = struct {
     pub const WindowString = String(30, "NO_WINDOW_NAME");
 
     pub const WindowState = enum { active, inactive, needCreation, needUpdate, needDelete, needInactive, needActive };
+    pub const Kind = enum { render, tool };
     pub const UiTags = packed struct {
         DemoUi: bool = false,
         BaseUi: bool = false,
-        PassInfo: bool = false,
+        ViewportOverlay: bool = false,
         ShaderPassEditor: bool = false,
         RenderGraphEditor: bool = false,
         Profiler: bool = false,
@@ -31,6 +32,7 @@ pub const Window = struct {
     pub const WindowExtent = struct { width: c_int, height: c_int };
 
     name: WindowString,
+    kind: Kind = .render,
     uiTag: UiTags,
     handle: *sdl.SDL_Window,
     state: WindowState = .needCreation,
@@ -38,9 +40,13 @@ pub const Window = struct {
     id: WindowId,
     resizeTex: bool,
     relativeMouse: bool = false,
+    uiVisible: bool = false,
+    viewportCaptured: bool = false,
+    rmbCaptured: bool = false,
     viewIds: FixedList(ViewportId, rc.MAX_VIEWPORTS_PER_WINDOW) = .{},
 
-    pub fn init(windowProps: sdl.SDL_PropertiesID, extent: WindowExtent, resizeTex: bool, viewIds: []const ViewportId, name: []const u8, uiTag: UiTags) !Window {
+    pub fn init(windowProps: sdl.SDL_PropertiesID, extent: WindowExtent, resizeTex: bool, kind: Kind, viewIds: []const ViewportId, name: []const u8, uiTag: UiTags) !Window {
+        std.debug.assert(kind == .render or viewIds.len == 0);
         const winHandle = sdl.SDL_CreateWindowWithProperties(windowProps) orelse {
             std.log.err("SDL_CreateWindowWithProperties failed: {s}\n", .{sdl.SDL_GetError()});
             return error.WindowInitFailed;
@@ -49,6 +55,7 @@ pub const Window = struct {
 
         var window = Window{
             .name = try .string(name),
+            .kind = kind,
             .uiTag = uiTag,
             .handle = winHandle,
             .extent = extent,
@@ -56,8 +63,8 @@ pub const Window = struct {
             .resizeTex = resizeTex,
         };
 
-        try window.viewIds.appendSlice(viewIds);
-
+        if (kind == .render) try window.viewIds.appendSlice(viewIds);
+        window.syncModeInvariants();
         window.extent = window.getPixelExtent();
         return window;
     }
@@ -143,6 +150,7 @@ pub const Window = struct {
     }
 
     pub fn setRelativeMouseMode(self: *Window, val: bool) void {
+        if (self.relativeMouse == val) return;
         _ = sdl.SDL_SetWindowRelativeMouseMode(self.handle, val);
         self.relativeMouse = val;
     }
@@ -183,5 +191,51 @@ pub const Window = struct {
         var height: c_int = 0;
         _ = sdl.SDL_GetWindowSize(self.handle, &width, &height);
         return .{ .width = width, .height = height };
+    }
+
+    pub fn hasViewports(self: *const Window) bool {
+        return self.viewIds.len > 0;
+    }
+
+    pub fn hasAnyUiTag(self: *const Window) bool {
+        return @as(@Int(.unsigned, @bitSizeOf(UiTags)), @bitCast(self.uiTag)) != 0;
+    }
+
+    pub fn isTool(self: *const Window) bool {
+        return self.kind == .tool;
+    }
+
+    pub fn isRender(self: *const Window) bool {
+        return self.kind == .render;
+    }
+
+    pub fn drawsUi(self: *const Window) bool {
+        return self.isTool() or (self.uiVisible and self.hasAnyUiTag());
+    }
+
+    pub fn needsUiFrame(self: *const Window) bool {
+        return self.drawsUi() or (self.isRender() and self.viewIds.len > 1);
+    }
+
+    pub fn setUiVisible(self: *Window, visible: bool) void {
+        self.uiVisible = if (self.isTool()) true else visible;
+    }
+
+    pub fn setViewportCaptured(self: *Window, captured: bool) void {
+        const next = captured and self.isRender() and self.hasViewports();
+        self.viewportCaptured = next;
+
+        if (!next) self.rmbCaptured = false;
+        self.setRelativeMouseMode(next);
+    }
+
+    pub fn syncModeInvariants(self: *Window) void {
+        if (self.isTool()) {
+            std.debug.assert(self.viewIds.len == 0);
+            self.uiVisible = true;
+            self.setViewportCaptured(false);
+        } else if (!self.hasViewports()) {
+            self.setViewportCaptured(false);
+        }
     }
 };

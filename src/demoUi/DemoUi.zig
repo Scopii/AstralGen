@@ -5,10 +5,8 @@ const zgui = @import("zgui");
 
 pub const DemoUi = struct {
     pub fn draw(ui: *const UiData, windowData: *const WindowData) void {
-        if (!windowData.uiActive) return;
-
         for (windowData.activeWindows.constSlice()) |*window| {
-            if (!window.uiTag.DemoUi) continue;
+            if (!window.uiTag.DemoUi or !window.drawsUi()) continue;
             UiSys.selectWindow(ui, window);
             zgui.showDemoWindow(null);
         }

@@ -5,9 +5,12 @@ const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const WindowData = @import("../window/WindowData.zig").WindowData;
 const ViewportId = @import("../.configs/idConfig.zig").ViewportId;
 const ViewportQueue = @import("ViewportQueue.zig").ViewportQueue;
+const WindowId = @import("../.configs/idConfig.zig").WindowId;
+const InputData = @import("../input/InputData.zig").InputData;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
 const EngineData = @import("../EngineData.zig").EngineData;
 const Viewport = @import("ViewportTypes.zig").Viewport;
+const Window = @import("../window/Window.zig").Window;
 const rc = @import("../.configs/renderConfig.zig");
 const std = @import("std");
 
@@ -17,11 +20,28 @@ pub const ViewportData = struct {
     viewports: LinkedMap(Viewport, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
     dirtyViewports: LinkedMap(void, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
     activeViewportIds: LinkedMap(ViewportId, rc.MAX_VIEWPORTS, ViewportId, rc.MAX_VIEWPORTS) = .{},
+    windowSelectedViewports: LinkedMap(ViewportId, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOW_KEYSPACE) = .{},
     selectedViewportId: ?ViewportId = null,
+
+    pub fn getWindowSelectedViewport(self: *const ViewportData, window: *const Window) ?ViewportId {
+        const views = window.viewIds.constSlice();
+        if (views.len == 0) return null;
+
+        if (self.windowSelectedViewports.isKeyValid(window.id) and self.windowSelectedViewports.isKeyUsed(window.id)) {
+            const saved = self.windowSelectedViewports.getByKey(window.id);
+            if (self.viewports.isKeyValid(saved) and self.viewports.isKeyUsed(saved)) {
+                for (views) |vid| if (vid == saved) return saved;
+            }
+        }
+
+        const first = views[0];
+        if (self.viewports.isKeyValid(first) and self.viewports.isKeyUsed(first)) return first;
+        return null;
+    }
 };
 
 pub const ViewportSys = struct {
-    pub fn update(self: *ViewportData, viewportQueue: *ViewportQueue, windowData: *const WindowData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+    pub fn update(self: *ViewportData, viewportQueue: *ViewportQueue, windowData: *const WindowData, inputData: *const InputData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
         // Consume Queue
         for (viewportQueue.get()) |event| {
             switch (event) {
@@ -42,14 +62,28 @@ pub const ViewportSys = struct {
         }
         viewportQueue.clear();
 
-        // Assign Selected Viewport
+        // Sweep closed windows from per-window viewport selections
+        var wi: u32 = self.windowSelectedViewports.getLen();
+        while (wi > 0) {
+            wi -= 1;
+            const wid = self.windowSelectedViewports.getKeyByIndex(wi);
+            if (!windowData.windows.isKeyValid(wid) or !windowData.windows.isKeyUsed(wid)) {
+                self.windowSelectedViewports.removeIndex(wi);
+            }
+        }
+
+        // Update & Assign Selected Viewport (click hit-testing uses logical SDL window coordinates)
         self.selectedViewportId = null;
 
-        if (windowData.mainWindowId) |windowId| {
-            const mainWindow = windowData.windows.getConstPtrByKey(windowId);
-            if (mainWindow.viewIds.constSlice().len > 0) {
-                self.selectedViewportId = mainWindow.viewIds.constSlice()[0]; // ONLY TAKES FIRST!
+        if (windowData.getFocusedWindow()) |focusedWindow| {
+            if (inputData.viewportSelectClick and inputData.mouseWindowId == focusedWindow.id) {
+                if (hitTestWindowViewport(self, focusedWindow, inputData.cursorX, inputData.cursorY)) |hitId| {
+                    if (self.windowSelectedViewports.isKeyValid(focusedWindow.id)) {
+                        self.windowSelectedViewports.upsert(focusedWindow.id, hitId);
+                    }
+                }
             }
+            self.selectedViewportId = self.getWindowSelectedViewport(focusedWindow);
         }
 
         // Filter Active Viewports
@@ -84,6 +118,28 @@ pub const ViewportSys = struct {
 
             self.dirtyViewports.clear();
         }
+    }
+
+    fn hitTestWindowViewport(self: *const ViewportData, window: *const Window, cursorX: f32, cursorY: f32) ?ViewportId {
+        const logical = window.getExtent();
+        if (logical.width <= 0 or logical.height <= 0) return null;
+        const nx = cursorX / @as(f32, @floatFromInt(logical.width));
+        const ny = cursorY / @as(f32, @floatFromInt(logical.height));
+        if (nx < 0.0 or nx > 1.0 or ny < 0.0 or ny > 1.0) return null;
+
+        // Reverse order so topmost viewport wins if viewports overlap
+        const views = window.viewIds.constSlice();
+        var i: usize = views.len;
+        while (i > 0) {
+            i -= 1;
+            const vid = views[i];
+            if (!self.viewports.isKeyValid(vid) or !self.viewports.isKeyUsed(vid)) continue;
+            const vp = self.viewports.getConstPtrByKey(vid);
+            if (nx >= vp.areaX and nx <= vp.areaX + vp.areaWidth and ny >= vp.areaY and ny <= vp.areaY + vp.areaHeight) {
+                return vid;
+            }
+        }
+        return null;
     }
 
     pub fn addViewport(self: *ViewportData, viewport: Viewport) !ViewportId {

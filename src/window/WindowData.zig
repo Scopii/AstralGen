@@ -10,10 +10,21 @@ pub const WindowData = struct {
     updateCounter: u64 = 0,
     windows: LinkedMap(Window, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOW_KEYSPACE) = .{},
     activeWindows: FixedList(Window, rc.MAX_WINDOWS) = .{},
-    mainWindowId: ?WindowId = null,
+    focusedWindowId: ?WindowId = null,
     changedWindows: FixedList(Window, rc.MAX_WINDOWS) = .{},
     openWindows: u8 = 0,
     appExit: bool = false,
     windowProps: sdl.SDL_PropertiesID = 0,
-    uiActive: bool = false,
+
+    pub fn getFocusedWindow(self: *const WindowData) ?*const Window {
+        const wid = self.focusedWindowId orelse return null;
+        if (!self.windows.isKeyValid(wid)) return null;
+        return self.windows.getConstPtrByKeySave(wid);
+    }
+
+    pub fn getFocusedWindowPtr(self: *WindowData) ?*Window {
+        const wid = self.focusedWindowId orelse return null;
+        if (!self.windows.isKeyValid(wid)) return null;
+        return self.windows.getPtrByKeySave(wid);
+    }
 };

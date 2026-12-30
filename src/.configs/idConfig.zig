@@ -20,7 +20,7 @@ pub const TexPassId = Id(u16, .TexPassId, rc.TEX_MAX);
 //
 pub const ShaderLayoutId = Id(u16, .ShaderLayoutId, rc.SHADER_LAYOUT_MAX);
 pub const ShaderInputId = Id(u16, .ShaderInputId, rc.SHADER_LAYOUT_MAX * rc.MAX_INPUTS_PER_SHADER_LAYOUT);
-pub const PassInputId = Id(u16, .PassInputId, rc.MAX_INPUTS_PER_PASS);
+pub const PassInputId = Id(u16, .PassInputId, rc.PASS_MAX * rc.MAX_INPUTS_PER_PASS);
 pub const PassDefId = Id(u16, .PassDefId, rc.PASS_MAX);
 
 pub const CameraId = Id(u8, .CameraId, rc.CAMERA_MAX);

@@ -35,6 +35,8 @@ pub const WindowQueue = struct {
         setBordered: SetBordered,
         setAllowResize: SetAllowResize,
         setRelativeMouse: SetRelativeMouse,
+        setUiVisible: SetUiVisible,
+        setViewportCaptured: SetViewportCaptured,
         appendViewport: AppendViewport,
         removeViewport: RemoveViewport,
         swapViewports: SwapViewports,
@@ -42,6 +44,7 @@ pub const WindowQueue = struct {
 
     pub const AddWindowEvent = struct {
         title: String(30, "NO_WINDOW_TITLE"),
+        kind: Window.Kind = .render,
         w: c_int,
         h: c_int,
         x: c_int,
@@ -62,6 +65,8 @@ pub const WindowQueue = struct {
     pub const SetBordered = struct { id: WindowId, val: bool };
     pub const SetAllowResize = struct { id: WindowId, val: bool };
     pub const SetRelativeMouse = struct { id: WindowId, val: bool };
+    pub const SetUiVisible = struct { id: WindowId, val: bool };
+    pub const SetViewportCaptured = struct { id: WindowId, val: bool };
     pub const AppendViewport = struct { id: WindowId, viewId: ViewportId };
     pub const RemoveViewport = struct { id: WindowId, index: u8 };
     pub const SwapViewports = struct { id: WindowId, index1: u8, index2: u8 };

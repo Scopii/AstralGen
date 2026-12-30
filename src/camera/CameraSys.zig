@@ -3,7 +3,6 @@ const MemoryManager = @import("../core/MemoryManager.zig").MemoryManager;
 const ViewportData = @import("../viewport/Viewport.zig").ViewportData;
 const LinkedMap = @import("../.structures/LinkedMap.zig").LinkedMap;
 const SimpleMap = @import("../.structures/SimpleMap.zig").SimpleMap;
-const WindowData = @import("../window/WindowData.zig").WindowData;
 const InputData = @import("../input/InputData.zig").InputData;
 const KeyPool = @import("../.structures/KeyPool.zig").KeyPool;
 const CameraId = @import("../.configs/idConfig.zig").CameraId;
@@ -59,7 +58,6 @@ pub const CameraSys = struct {
         cameraQueue: *CameraQueue,
         dt: f64,
         viewportData: *const ViewportData,
-        windowData: *const WindowData,
         inputData: *const InputData,
         assignerQueue: *RenderAssignerQueue,
         memoryMan: *MemoryManager,
@@ -92,7 +90,7 @@ pub const CameraSys = struct {
             }
         }
 
-        if (activeCamId != null and !windowData.uiActive) {
+        if (activeCamId != null and inputData.viewportInputActive) {
             const camId = activeCamId.?;
 
             const camera = self.cameras.getPtrByKey(camId);
@@ -102,9 +100,9 @@ pub const CameraSys = struct {
             const input = inputData;
 
             // Handle Rotation
-            if (input.mouseMoveX != 0 or input.mouseMoveY != 0) {
-                transform.yaw -= input.mouseMoveX * ac.CAM_SENS;
-                transform.pitch -= input.mouseMoveY * ac.CAM_SENS;
+            if (input.viewportLookX != 0 or input.viewportLookY != 0) {
+                transform.yaw -= input.viewportLookX * ac.CAM_SENS;
+                transform.pitch -= input.viewportLookY * ac.CAM_SENS;
 
                 transform.pitch = std.math.clamp(transform.pitch, -M_PI * 0.48, M_PI * 0.48);
                 if (transform.yaw > M_PI) transform.yaw -= TWO_PI;
@@ -116,40 +114,40 @@ pub const CameraSys = struct {
             // Handle Movement
             const forward = getForward(transform.pitch, transform.yaw);
             const right = zm.normalize3(zm.cross3(forward, transform.up));
-            const baseSpeed: f32 = if (input.speedMode) 3.0 else 1.0; // Speed increase Mode
+            const baseSpeed: f32 = if (input.hasAction(.speedMode)) 3.0 else 1.0; // Speed increase Mode
             const speed = @as(f32, @floatCast(ac.CAM_SPEED * dt * baseSpeed));
 
-            if (input.camForward) {
+            if (input.hasAction(.camForward)) {
                 transform.pos += forward * zm.splat(zm.Vec, speed);
                 self.dirtyCameras.upsert(camId, {});
             }
-            if (input.camBackward) {
+            if (input.hasAction(.camBackward)) {
                 transform.pos -= forward * zm.splat(zm.Vec, speed);
                 self.dirtyCameras.upsert(camId, {});
             }
-            if (input.camLeft) {
+            if (input.hasAction(.camLeft)) {
                 transform.pos -= right * zm.splat(zm.Vec, speed);
                 self.dirtyCameras.upsert(camId, {});
             }
-            if (input.camRight) {
+            if (input.hasAction(.camRight)) {
                 transform.pos += right * zm.splat(zm.Vec, speed);
                 self.dirtyCameras.upsert(camId, {});
             }
-            if (input.camUp) {
+            if (input.hasAction(.camUp)) {
                 transform.pos += transform.up * zm.splat(zm.Vec, speed);
                 self.dirtyCameras.upsert(camId, {});
             }
-            if (input.camDown) {
+            if (input.hasAction(.camDown)) {
                 transform.pos -= transform.up * zm.splat(zm.Vec, speed);
                 self.dirtyCameras.upsert(camId, {});
             }
 
             // Handle FOV
-            if (input.camFovInc) {
+            if (input.hasAction(.camFovIncrease)) {
                 if (cam.fov < 140) cam.fov += @floatCast(ac.CAM_FOV_CHANGE * dt);
                 self.dirtyCameras.upsert(camId, {});
             }
-            if (input.camFovDec) {
+            if (input.hasAction(.camFovDecrease)) {
                 if (cam.fov > 40) cam.fov -= @floatCast(ac.CAM_FOV_CHANGE * dt);
                 self.dirtyCameras.upsert(camId, {});
             }

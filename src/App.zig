@@ -47,10 +47,11 @@ const UiSys = @import("ui/Ui.zig").UiSys;
 
 const ProfilerUi = @import("profiler/ProfilerUi.zig").ProfilerUi;
 
-const PassInspectorUi = @import("passInspector/PassInspector.zig").PassInspectorUi;
+const ViewportUi = @import("viewport/ViewportUi.zig").ViewportUi;
 
 const ShaderPassEditorUi = @import("shaderPassEditor/ShaderPassEditorUi.zig").ShaderPassEditorUi;
 const ShaderPassEditorSys = @import("shaderPassEditor/ShaderPassEditor.zig").ShaderPassEditorSys;
+const ShaderPassQueue = @import("shaderPassEditor/ShaderPassQueue.zig").ShaderPassQueue;
 
 const RenderGraphEditorUi = @import("renderGraphEditor/RenderGraphEditorUi.zig").RenderGraphEditorUi;
 
@@ -59,7 +60,7 @@ const DemoUi = @import("demoUi/DemoUi.zig").DemoUi;
 const IdAllocator = @import("core/IdAllocator.zig").IdAllocator;
 
 pub const App = struct {
-    idAllocator: IdAllocator = {},
+    idAllocator: IdAllocator = .{},
     memoryMan: *MemoryManager,
     io: std.Io,
     rng: RNGenerator,
@@ -68,6 +69,7 @@ pub const App = struct {
 
     inputQueue: InputQueue = .{},
     shaderQueue: ShaderQueue = .{},
+    shaderPassQueue: ShaderPassQueue = .{},
     windowQueue: WindowQueue = .{},
     assignerQueue: RenderAssignerQueue = .{},
     rendererQueue: RendererQueue = .{},
@@ -122,7 +124,7 @@ pub const App = struct {
     pub fn setupEntities(self: *App) !void {
         try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
         
-        try ShaderPassEditorSys.init(&self.data.shaderPassEditor);
+        try ShaderPassEditorSys.init(&self.data.shaderPassEditor, &self.idAllocator);
 
         if (sc.SHADER_LAUNCH_COMPILE_ALL == true) ShaderSys.compileAll(&self.data.shader, &self.data.renderRegistry);
 
@@ -135,6 +137,10 @@ pub const App = struct {
 
         const mainCamId = try CameraSys.createCamera(&self.data.cameraData, .{ .pos = zm.f32x4(0, 5, -20, 0), .yaw = 170 }, .{ .bufName = "MainCamUB", .near = 0.1, .far = 100, .fov = 60 });
         const debugCamId = try CameraSys.createCamera(&self.data.cameraData, .{ .pos = zm.f32x4(0, 20, -45, 0), .yaw = 170 }, .{ .bufName = "DebugCamUB", .near = 0.1, .far = 300, .fov = 110 });
+
+        var addWindow4 = WindowQueue.AddWindowEvent{ .title = try .string("Shader Pass Editor"), .kind = .tool, .w = 1150, .h = 680, .x = 80, .y = 80, .resize = true };
+        addWindow4.uiTags.ShaderPassEditor = true;
+        self.windowQueue.append(.{ .addWindow = addWindow4 });
 
         var viewport1 = Viewport{ .name = try .string("DepthView"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0, .areaY = 0, .areaWidth = 1, .areaHeight = 1 };
         try viewport1.outputTuples.append(.{ .texName = try .string("DepthViewTex"), .passName = try .string("DepthView") });
@@ -150,7 +156,7 @@ pub const App = struct {
         const viewId2 = try ViewportSys.addViewport(&self.data.viewport, viewport2);
 
         var addWindow2 = WindowQueue.AddWindowEvent{ .title = try .string("Main Window"), .w = 16 * 55, .h = 9 * 55, .x = 60, .y = 1080 / 2 - 260, .resize = true };
-        addWindow2.uiTags.PassInfo = true;
+        addWindow2.uiTags.ViewportOverlay = true;
         try addWindow2.viewIds.appendSlice(&.{viewId2});
         self.windowQueue.append(.{ .addWindow = addWindow2 });
 
@@ -174,7 +180,7 @@ pub const App = struct {
         const viewId6 = try ViewportSys.addViewport(&self.data.viewport, viewport6);
 
         var addWindow3 = WindowQueue.AddWindowEvent{ .title = try .string("Debug Window"), .w = 16 * 55, .h = 9 * 55, .x = 1920 / 2 - 10, .y = 1080 / 2 + 40, .resize = true };
-        addWindow3.uiTags.PassInfo = true;
+        addWindow3.uiTags.ViewportOverlay = true;
         addWindow3.uiTags.BaseUi = true;
         try addWindow3.viewIds.appendSlice(&.{ viewId4, viewId3, viewId5, viewId6 });
         self.windowQueue.append(.{ .addWindow = addWindow3 });
@@ -214,7 +220,7 @@ pub const App = struct {
         });
         // TEXTURE GEN END
 
-        try UiSys.init(&self.data.ui, self.memoryMan);
+        try UiSys.init(&self.data.ui, self.memoryMan, self.io);
     }
 
     pub fn run(self: *App) !void {
@@ -245,17 +251,17 @@ pub const App = struct {
                 };
 
                 // Handle Inputs
-                InputSys.update(&self.data.input, &self.inputQueue);
-                try InputSys.convert(&self.data.input, &self.rendererQueue);
+                InputSys.update(&self.data.input, &self.inputQueue, &self.data.window, &self.data.ui);
+                if (self.data.input.hasAction(.toggleGpuProfiling)) try self.rendererQueue.append(.toggleGpuProfiling);
 
                 try WindowSys.update(&self.data.window, &self.data.input, &self.windowQueue, &self.rendererQueue);
 
                 try WindowSys.updateActiveWindows(&self.data.window);
 
-                try ViewportSys.update(&self.data.viewport, &self.viewportQueue, &self.data.window, &self.assignerQueue, self.memoryMan);
+                try ViewportSys.update(&self.data.viewport, &self.viewportQueue, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
 
                 // Close Or Idle
-                if (self.data.input.closeApp or self.data.window.appExit) return;
+                if (self.data.input.hasAction(.closeApp) or self.data.window.appExit) return;
                 if (self.data.window.openWindows == 0) continue;
 
                 // Update Time
@@ -265,20 +271,22 @@ pub const App = struct {
                 frameData.deltaTime = @floatCast(dt);
                 // try self.assignerQueue.append(.{ .updateBuffer = .{ .bufName = try .string("FrameSB"), .data = std.mem.asBytes(&frameData) } });
 
-                try CameraSys.update(&self.data.cameraData, &self.cameraQueue, dt, &self.data.viewport, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
+                try CameraSys.update(&self.data.cameraData, &self.cameraQueue, dt, &self.data.viewport, &self.data.input, &self.assignerQueue, self.memoryMan);
 
                 try EntitySys.update(&self.data.entityData, &self.assignerQueue, self.memoryMan);
 
                 try UiSys.beginUiFrame(&self.data.ui, &self.data);
 
-                ShaderPassEditorUi.draw(&self.data.shaderPassEditor, &self.data.ui, &self.data.window);
+                ShaderPassEditorUi.draw(&self.data.shaderPassEditor, &self.data.shaderPassEditorUi, &self.shaderPassQueue, &self.idAllocator, &self.data.ui, &self.data.window, &self.data.input);
 
                 RenderGraphEditorUi.draw(&self.data.ui, &self.data.window);
                 ProfilerUi.draw(&self.data.profiler, &self.data.ui, &self.data.window, &self.renderer);
-                PassInspectorUi.draw(&self.data.passInspector, &self.data.ui, &self.data.window, &self.data.viewport);
+                ViewportUi.draw(&self.data.viewportUi, &self.data.ui, &self.data.window, &self.data.viewport);
                 DemoUi.draw(&self.data.ui, &self.data.window);
 
                 try UiSys.endUiFrame(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
+
+                ShaderPassEditorSys.update(&self.data.shaderPassEditor, &self.shaderPassQueue, &self.idAllocator);
 
                 if (rc.CPU_PROFILING) std.debug.print("Cpu pre-Renderer Delta {d:.3} ms, ({d:.1} Real FPS)\n", .{ dt * 0.000001, 1.0 / (dt * 0.000000001) });
 
@@ -331,6 +339,7 @@ pub const App = struct {
 
                 WindowSys.showPresentedWindows(&self.data.window, &self.rendererOutQueue);
 
+                self.idAllocator.flushAll();
                 self.memoryMan.resetArena();
 
                 // return error.STOP;

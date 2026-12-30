@@ -84,19 +84,21 @@ pub const ShaderColorAttAccess = enum {
     AttReadWrite,
 };
 
-pub const ShaderBufAccess = enum {
-    UniformRead,
-    StorageRead,
-    StorageWrite,
-    StorageReadWrite,
+pub const StorageBufAccess = enum {
+    Read,
+    Write,
+    ReadWrite,
 
-    pub fn toPipeAccess(self: ShaderBufAccess) PipeAccess {
+    pub fn toPipeAccess(self: StorageBufAccess) PipeAccess {
         return switch (self) {
-            .UniformRead => .UniformRead,
-            .StorageRead => .StorageRead,
-            .StorageWrite => .StorageWrite,
-            .StorageReadWrite => .StorageReadWrite,
+            .Read => .StorageRead,
+            .Write => .StorageWrite,
+            .ReadWrite => .StorageReadWrite,
         };
+    }
+
+    pub fn isWrite(self: StorageBufAccess) bool {
+        return self != .Read;
     }
 };
 

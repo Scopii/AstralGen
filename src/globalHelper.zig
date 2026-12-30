@@ -54,6 +54,8 @@ pub fn Id(comptime Int: type, comptime tag: anytype, comptime max: Int) type {
     return enum(Int) {
         _,
         const IdSelf = @This();
+        pub const Backing = Int;
+        pub const MAX: u32 = max;
         comptime {
             _ = tag;
         }

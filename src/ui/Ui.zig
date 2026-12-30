@@ -8,6 +8,7 @@ const WindowId = @import("../.configs/idConfig.zig").WindowId;
 const EngineData = @import("../EngineData.zig").EngineData;
 const Window = @import("../window/Window.zig").Window;
 const rc = @import("../.configs/renderConfig.zig");
+const UiKit = @import("UiKit.zig");
 const zgui = @import("zgui");
 const std = @import("std");
 const ig = @import("c");
@@ -15,10 +16,28 @@ const ig = @import("c");
 extern fn ImGui_ImplSDL3_InitForVulkan(window: *const anyopaque) bool;
 extern fn ImGui_ImplSDL3_Shutdown() void;
 
+pub const UiInputSnapshot = struct {
+    drawingUi: bool = false,
+    wantCaptureMouse: bool = false,
+    wantCaptureKeyboard: bool = false,
+    wantTextInput: bool = false,
+    anyPopupOpen: bool = false,
+    anyWidgetActiveOrHovered: bool = false,
+    hasTransparentHost: bool = false,
+    activeTab: ?Window.UiTags.Tag = null,
+};
+
 pub const UiData = struct {
     pub const UiNodes = FixedList(UiNode, 64);
     pub const UiDraws = FixedList(UiNode.UiDraw, 1024);
-    pub const UiWindow = struct { context: *anyopaque, hostOpen: bool = false, useTabs: bool = false, tabBarOpen: bool = false };
+    pub const UiWindow = struct {
+        context: *anyopaque,
+        frameActive: bool = false,
+        hostOpen: bool = false,
+        useTabs: bool = false,
+        tabBarOpen: bool = false,
+        input: UiInputSnapshot = .{},
+    };
 
     uiWindows: LinkedMap(UiWindow, rc.MAX_WINDOWS, WindowId, rc.MAX_WINDOWS + 32) = .{},
     initialized: bool = false,
@@ -28,13 +47,21 @@ pub const UiData = struct {
 
     uiNodes: UiNodes = .{},
     uiDraws: UiDraws = .{},
+
+    pub fn getWindowInput(self: *const UiData, windowId: ?WindowId) UiInputSnapshot {
+        const wid = windowId orelse return .{};
+        if (!self.uiWindows.isKeyValid(wid) or !self.uiWindows.isKeyUsed(wid)) return .{};
+        return self.uiWindows.getConstPtrByKey(wid).input;
+    }
 };
 
 pub const UiSys = struct {
-    pub fn init(ui: *UiData, memoryMan: *MemoryManager) !void {
+    pub fn init(ui: *UiData, memoryMan: *MemoryManager, io: std.Io) !void {
         zgui.init(memoryMan.getAllocator());
         ui.baseContext = ig.igui_get_current_context();
         zgui.io.setBackendFlags(.{ .renderer_has_textures = true, .renderer_has_vtx_offset = true });
+        UiKit.applyTheme();
+        UiKit.loadFont(io, UiKit.FONT_SIZE);
 
         // Force Atlas with Dummy Frame:
         zgui.io.setDisplaySize(1.0, 1.0);
@@ -45,14 +72,41 @@ pub const UiSys = struct {
         ui.initialized = true;
     }
 
+    fn sweepClosedWindows(ui: *UiData, data: *const EngineData) void {
+        var i: u32 = ui.uiWindows.getLen();
+        while (i > 0) {
+            i -= 1;
+            const winId = ui.uiWindows.getKeyByIndex(i);
+            if (!data.window.windows.isKeyValid(winId) or !data.window.windows.isKeyUsed(winId)) {
+                const uiWin = ui.uiWindows.getByIndex(i);
+                ig.igui_set_current_context(@ptrCast(uiWin.context));
+                ImGui_ImplSDL3_Shutdown();
+                ig.igui_destroy_context(@ptrCast(uiWin.context));
+                ui.uiWindows.removeIndex(i);
+            }
+        }
+        if (ui.baseContext) |base| ig.igui_set_current_context(@ptrCast(base));
+    }
+
     pub fn beginUiFrame(ui: *UiData, data: *const EngineData) !void {
         ui.uiNodes.clear();
         ui.uiDraws.clear();
-        if (!ui.initialized or !data.window.uiActive) return;
+        if (!ui.initialized) return;
 
-        const deltaTime: f32 = @as(f32, @floatFromInt(data.time.deltaTime)) * 1e-9;
+        sweepClosedWindows(ui, data);
+        for (ui.uiWindows.getItems()) |*uiWin| {
+            uiWin.frameActive = false;
+            uiWin.hostOpen = false;
+            uiWin.tabBarOpen = false;
+            uiWin.input = .{};
+        }
+
+        const deltaTime: f32 = @max(1.0 / 1000.0, @as(f32, @floatFromInt(data.time.deltaTime)) * 1e-9);
 
         for (data.window.activeWindows.constSlice()) |*window| {
+            if (!window.needsUiFrame()) continue;
+            if (!ui.uiWindows.isKeyValid(window.id)) continue;
+
             // Create or Select Context
             if (!ui.uiWindows.isKeyUsed(window.id)) {
                 const context = ig.igui_create_context(@ptrCast(ui.fontAtlas));
@@ -60,6 +114,7 @@ pub const UiSys = struct {
                 ig.igui_set_current_context(@ptrCast(context));
                 if (!ImGui_ImplSDL3_InitForVulkan(window.handle)) unreachable;
                 zgui.io.setBackendFlags(.{ .renderer_has_textures = true, .renderer_has_vtx_offset = true });
+                UiKit.applyTheme();
             } else selectWindow(ui, window);
 
             const width: f32 = @floatFromInt(window.extent.width);
@@ -68,15 +123,21 @@ pub const UiSys = struct {
             zgui.io.setDeltaTime(deltaTime);
             zgui.newFrame();
 
+            const uiWindow = ui.uiWindows.getPtrByKey(window.id);
+            uiWindow.frameActive = true;
+
+            // Passive outline-only frames skip host window creation so WantCaptureMouse stays false
+            if (!window.drawsUi()) continue;
+
             // Count Tabbed UIs (Demo is standalone)
             var tabTags = window.uiTag;
             tabTags.DemoUi = false;
 
-            // const tabbedCount = @popCount(@as(u6, @bitCast(tabTags)));
             const tabbedCount = @popCount(@as(@Int(.unsigned, @bitSizeOf(Window.UiTags)), @bitCast(tabTags)));
 
-            const uiWindow = ui.uiWindows.getPtrByKey(window.id);
+            uiWindow.input.drawingUi = true;
             uiWindow.hostOpen = tabbedCount > 0;
+            uiWindow.input.hasTransparentHost = uiWindow.hostOpen and window.isRender();
             uiWindow.useTabs = tabbedCount > 1;
             uiWindow.tabBarOpen = false;
             if (!uiWindow.hostOpen) continue;
@@ -87,7 +148,14 @@ pub const UiSys = struct {
             zgui.pushStyleVar2f(.{ .idx = .window_padding, .v = .{ 0.0, 0.0 } });
             zgui.pushStyleVar1f(.{ .idx = .window_border_size, .v = 0.0 });
 
-            const hostFlags: zgui.WindowFlags = .{ .no_move = true, .no_resize = true, .no_background = window.viewIds.len > 0, .no_title_bar = true };
+            const hostFlags: zgui.WindowFlags = .{
+                .no_move = true,
+                .no_resize = true,
+                .no_background = window.isRender(),
+                .no_title_bar = true,
+                .no_scrollbar = window.isTool(),
+                .no_scroll_with_mouse = window.isTool(),
+            };
             const open = zgui.begin(window.name.getCString(), .{ .flags = hostFlags });
             zgui.popStyleVar(.{ .count = 2 }); // Read at begin, popped so standalone windows don't inherit
 
@@ -111,12 +179,24 @@ pub const UiSys = struct {
         }
     }
 
-    pub fn endUiFrame(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
-        if (!ui.initialized or !data.window.uiActive) return;
+    pub fn isFrameActive(ui: *const UiData, windowId: WindowId) bool {
+        return ui.uiWindows.isKeyValid(windowId) and ui.uiWindows.isKeyUsed(windowId) and ui.uiWindows.getConstPtrByKey(windowId).frameActive;
+    }
 
+    pub fn endUiFrame(ui: *UiData, data: *const EngineData, assignerQueue: *RenderAssignerQueue, memoryMan: *MemoryManager) !void {
+        if (!ui.initialized) return;
+
+        var anyDrawn = false;
         for (data.window.activeWindows.constSlice()) |*window| {
+            if (!window.needsUiFrame()) continue;
+            if (!isFrameActive(ui, window.id)) continue;
+            const uiWindow = ui.uiWindows.getPtrByKey(window.id);
+
             selectWindow(ui, window);
-            const uiWindow = ui.uiWindows.getConstPtrByKey(window.id);
+
+            const isDrawingUi = window.drawsUi();
+            const anyPopup = if (isDrawingUi) UiKit.anyPopupOpen() else false;
+            const anyWidget = if (isDrawingUi) (zgui.isAnyItemHovered() or zgui.isAnyItemActive()) else false;
 
             if (uiWindow.tabBarOpen) zgui.endTabBar();
             if (uiWindow.hostOpen) {
@@ -125,15 +205,27 @@ pub const UiSys = struct {
                 zgui.end();
             }
             zgui.render();
+
+            if (isDrawingUi) {
+                const flags = ig.igui_get_input_flags();
+                uiWindow.input.wantCaptureMouse = flags.want_capture_mouse;
+                uiWindow.input.wantCaptureKeyboard = flags.want_capture_keyboard;
+                uiWindow.input.wantTextInput = flags.want_text_input;
+                uiWindow.input.anyPopupOpen = anyPopup;
+                uiWindow.input.anyWidgetActiveOrHovered = anyWidget;
+            }
+            anyDrawn = true;
         }
+        if (!anyDrawn) return;
         try processTextures(ui, assignerQueue, memoryMan);
         try extractDrawData(ui, data, assignerQueue, memoryMan);
     }
 
-    pub fn beginTab(ui: *const UiData, window: *const Window, name: [:0]const u8) bool {
-        const uiWindow = ui.uiWindows.getConstPtrByKey(window.id);
-        if (uiWindow.tabBarOpen) return zgui.beginTabItem(name, .{});
-        return !uiWindow.useTabs; // Single UI draws directly into host
+    pub fn beginTab(ui: *UiData, window: *const Window, tag: Window.UiTags.Tag, name: [:0]const u8) bool {
+        const uiWindow = ui.uiWindows.getPtrByKey(window.id);
+        const active = if (uiWindow.tabBarOpen) zgui.beginTabItem(name, .{}) else !uiWindow.useTabs; // Single UI draws directly into host
+        if (active) uiWindow.input.activeTab = tag;
+        return active;
     }
 
     pub fn endTab(ui: *const UiData, window: *const Window) void {
@@ -197,6 +289,8 @@ pub const UiSys = struct {
         var totalIdxBytes: u32 = 0;
 
         for (data.window.activeWindows.constSlice()) |*window| {
+            if (!window.needsUiFrame() or !ui.uiWindows.isKeyValid(window.id) or !ui.uiWindows.isKeyUsed(window.id)) continue;
+            if (!ui.uiWindows.getConstPtrByKey(window.id).frameActive) continue;
             selectWindow(ui, window);
 
             const drawData = zgui.getDrawData();
@@ -213,6 +307,8 @@ pub const UiSys = struct {
         var globalIdxOffset: u32 = 0;
 
         for (data.window.activeWindows.constSlice()) |*window| {
+            if (!window.needsUiFrame() or !ui.uiWindows.isKeyValid(window.id) or !ui.uiWindows.isKeyUsed(window.id)) continue;
+            if (!ui.uiWindows.getConstPtrByKey(window.id).frameActive) continue;
             const firstDrawIndex = ui.uiDraws.len;
             selectWindow(ui, window);
 

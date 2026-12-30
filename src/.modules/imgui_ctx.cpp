@@ -34,6 +34,16 @@ extern "C"
         return ImGui::GetIO().MouseWheel;
     }
 
+    IguiInputFlags igui_get_input_flags(void)
+    {
+        const ImGuiIO &io = ImGui::GetIO();
+        return IguiInputFlags{
+            io.WantCaptureMouse,
+            io.WantCaptureKeyboard,
+            io.WantTextInput,
+        };
+    }
+
     void igui_dl_channels_split(int count)
     {
         ImGui::GetWindowDrawList()->ChannelsSplit(count);

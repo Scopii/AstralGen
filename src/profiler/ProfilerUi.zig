@@ -10,13 +10,9 @@ const ProfilerData = @import("Profiler.zig").ProfilerData;
 
 pub const ProfilerUi = struct {
     pub fn draw(_: *ProfilerData, ui: *const UiData, windowData: *const WindowData, _: *const Renderer) void {
-
         // Draws Profiling Information from Renderer CmdRecorder Output
-
-        if (!windowData.uiActive) return;
-
         for (windowData.activeWindows.constSlice()) |*window| {
-            if (!window.uiTag.ShaderPassEditor) continue;
+            if (!window.uiTag.Profiler or !window.drawsUi()) continue;
             UiSys.selectWindow(ui, window);
         }
     }

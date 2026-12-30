@@ -1,6 +1,18 @@
 const FixedList = @import("../.structures/FixedList.zig").FixedList;
-const KeyEvent = @import("InputSys.zig").KeyEvent;
+const WindowId = @import("../.configs/idConfig.zig").WindowId;
 const std = @import("std");
+
+pub const ModMask = packed struct(u8) {
+    ctrl: bool = false,
+    shift: bool = false,
+    alt: bool = false,
+    gui: bool = false,
+    _pad: u4 = 0,
+
+    pub fn eql(a: ModMask, b: ModMask) bool {
+        return @as(u8, @bitCast(a)) == @as(u8, @bitCast(b));
+    }
+};
 
 pub const InputQueue = struct {
     inputEvents: FixedList(InputEvent, 1000) = .{},
@@ -19,6 +31,9 @@ pub const InputQueue = struct {
 };
 
 pub const InputEvent = union(enum) {
-    keyEvent: KeyEvent,
-    mouseMove: struct { x: f32, y: f32 },
+    key: struct { windowId: ?WindowId, scancode: c_uint, mods: ModMask, pressed: bool, repeat: bool },
+    mouseButton: struct { windowId: ?WindowId, button: u8, pressed: bool, x: f32, y: f32 },
+    mouseMove: struct { windowId: ?WindowId, x: f32, y: f32, dx: f32, dy: f32 },
+    mouseWheel: struct { windowId: ?WindowId, dx: f32, dy: f32 },
+    focusChanged: struct { focusedWindowId: ?WindowId },
 };
