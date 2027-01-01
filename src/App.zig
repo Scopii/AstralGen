@@ -54,6 +54,8 @@ const ShaderPassEditorSys = @import("shaderPassEditor/ShaderPassEditor.zig").Sha
 const ShaderPassQueue = @import("shaderPassEditor/ShaderPassQueue.zig").ShaderPassQueue;
 
 const RenderGraphEditorUi = @import("renderGraphEditor/RenderGraphEditorUi.zig").RenderGraphEditorUi;
+const RenderGraphEditorSys = @import("renderGraphEditor/RenderGraphEditor.zig").RenderGraphEditorSys;
+const RenderGraphQueue = @import("renderGraphEditor/RenderGraphQueue.zig").RenderGraphQueue;
 
 const DemoUi = @import("demoUi/DemoUi.zig").DemoUi;
 
@@ -70,6 +72,7 @@ pub const App = struct {
     inputQueue: InputQueue = .{},
     shaderQueue: ShaderQueue = .{},
     shaderPassQueue: ShaderPassQueue = .{},
+    renderGraphQueue: RenderGraphQueue = .{},
     windowQueue: WindowQueue = .{},
     assignerQueue: RenderAssignerQueue = .{},
     rendererQueue: RendererQueue = .{},
@@ -123,8 +126,9 @@ pub const App = struct {
 
     pub fn setupEntities(self: *App) !void {
         try RenderRegistrySys.setupDefinitions(&self.data.renderRegistry);
-        
+
         try ShaderPassEditorSys.init(&self.data.shaderPassEditor, &self.idAllocator);
+        try RenderGraphEditorSys.init(&self.data.renderGraphEditor, &self.data.shaderPassEditor, &self.idAllocator);
 
         if (sc.SHADER_LAUNCH_COMPILE_ALL == true) ShaderSys.compileAll(&self.data.shader, &self.data.renderRegistry);
 
@@ -141,6 +145,10 @@ pub const App = struct {
         var addWindow4 = WindowQueue.AddWindowEvent{ .title = try .string("Shader Pass Editor"), .kind = .tool, .w = 1150, .h = 680, .x = 80, .y = 80, .resize = true };
         addWindow4.uiTags.ShaderPassEditor = true;
         self.windowQueue.append(.{ .addWindow = addWindow4 });
+
+        var addWindow5 = WindowQueue.AddWindowEvent{ .title = try .string("Render Graph Editor"), .kind = .tool, .w = 1280, .h = 720, .x = 140, .y = 120, .resize = true };
+        addWindow5.uiTags.RenderGraphEditor = true;
+        self.windowQueue.append(.{ .addWindow = addWindow5 });
 
         var viewport1 = Viewport{ .name = try .string("DepthView"), .renderCamId = mainCamId, .viewCamId = debugCamId, .areaX = 0, .areaY = 0, .areaWidth = 1, .areaHeight = 1 };
         try viewport1.outputTuples.append(.{ .texName = try .string("DepthViewTex"), .passName = try .string("DepthView") });
@@ -261,7 +269,7 @@ pub const App = struct {
                 try ViewportSys.update(&self.data.viewport, &self.viewportQueue, &self.data.window, &self.data.input, &self.assignerQueue, self.memoryMan);
 
                 // Close Or Idle
-                if (self.data.input.hasAction(.closeApp) or self.data.window.appExit) return;
+                if (self.data.input.hasAction(.closeApp) or self.data.window.appExit or self.data.window.windows.getConstItems().len == 0) return;
                 if (self.data.window.openWindows == 0) continue;
 
                 // Update Time
@@ -279,7 +287,7 @@ pub const App = struct {
 
                 ShaderPassEditorUi.draw(&self.data.shaderPassEditor, &self.data.shaderPassEditorUi, &self.shaderPassQueue, &self.idAllocator, &self.data.ui, &self.data.window, &self.data.input);
 
-                RenderGraphEditorUi.draw(&self.data.ui, &self.data.window);
+                RenderGraphEditorUi.draw(&self.data.renderGraphEditor, &self.data.renderGraphEditorUi, &self.data.shaderPassEditor, &self.renderGraphQueue, &self.windowQueue, &self.idAllocator, &self.data.ui, &self.data.window, &self.data.input);
                 ProfilerUi.draw(&self.data.profiler, &self.data.ui, &self.data.window, &self.renderer);
                 ViewportUi.draw(&self.data.viewportUi, &self.data.ui, &self.data.window, &self.data.viewport);
                 DemoUi.draw(&self.data.ui, &self.data.window);
@@ -287,6 +295,7 @@ pub const App = struct {
                 try UiSys.endUiFrame(&self.data.ui, &self.data, &self.assignerQueue, self.memoryMan);
 
                 ShaderPassEditorSys.update(&self.data.shaderPassEditor, &self.shaderPassQueue, &self.idAllocator);
+                RenderGraphEditorSys.update(&self.data.renderGraphEditor, &self.renderGraphQueue, &self.data.shaderPassEditor, &self.data.window, &self.idAllocator);
 
                 if (rc.CPU_PROFILING) std.debug.print("Cpu pre-Renderer Delta {d:.3} ms, ({d:.1} Real FPS)\n", .{ dt * 0.000001, 1.0 / (dt * 0.000000001) });
 

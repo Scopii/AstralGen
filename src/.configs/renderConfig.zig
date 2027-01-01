@@ -49,6 +49,9 @@ pub const COMPOSITE_DEBUG = false;
 pub const PASS_LINK_MAX = 32;
 pub const VIEWPORT_LINK_MAX = 32;
 pub const WINDOW_LINK_MAX = 32;
+pub const MAX_COMPOSITE_LAYERS = 8;
+pub const MAX_CAMERA_AREAS = 4;
+pub const RENDER_GRAPH_QUEUE_MAX = 128;
 
 // FINAL
 

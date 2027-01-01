@@ -32,7 +32,7 @@ pub const CamGpuData = extern struct {
 };
 
 pub const CameraData = struct {
-    cameraPool: KeyPool(u8, rc.ENTITY_MAX) = .{},
+    cameraPool: KeyPool(u8, rc.CAMERA_MAX) = .{},
     cameras: LinkedMap(Camera, rc.CAMERA_MAX, CameraId, rc.CAMERA_MAX) = .{},
     dirtyCameras: LinkedMap(void, rc.CAMERA_MAX, CameraId, rc.CAMERA_MAX) = .{},
 };

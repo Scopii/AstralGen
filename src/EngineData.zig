@@ -5,6 +5,7 @@ pub const EngineData = struct {
     shaderPassEditor: @import("shaderPassEditor/ShaderPassEditor.zig").ShaderPassEditorData = .{},
     shaderPassEditorUi: @import("shaderPassEditor/ShaderPassEditorUi.zig").ShaderPassEditorUiData = .{},
     renderGraphEditor: @import("renderGraphEditor/RenderGraphEditor.zig").RenderGraphEditorData = .{},
+    renderGraphEditorUi: @import("renderGraphEditor/RenderGraphEditorUi.zig").RenderGraphEditorUiData = .{},
     time: @import("time/TimeData.zig").TimeData = .{},
     input: @import("input/InputData.zig").InputData = .{},
     entityData: @import("entity/Entity.zig").EntityData = .{},
